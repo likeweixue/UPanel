@@ -22,23 +22,14 @@
 
     <UTabs v-model="activeTab" :tabs="tabs" aria-label="数据库管理标签页">
       <div v-if="activeTab === 'instances'" class="stack">
+        <UTabs
+          :model-value="filterType"
+          :tabs="typeTabs"
+          bare
+          aria-label="按数据库类型筛选"
+          @update:model-value="setTypeFilter"
+        />
         <div class="toolbar">
-          <div class="toolbar__left">
-            <div class="chip-row" role="group" aria-label="按数据库类型筛选">
-              <button
-                v-for="option in typeFilters"
-                :key="option.value"
-                type="button"
-                class="chip"
-                :class="{ 'chip--active': filterType === option.value }"
-                :aria-pressed="filterType === option.value ? 'true' : 'false'"
-                @click="setTypeFilter(option.value)"
-              >
-                {{ option.label }}
-                <span class="chip__count">{{ countByType(option.value) }}</span>
-              </button>
-            </div>
-          </div>
           <div class="toolbar__right">
             <span class="subtle" style="font-size: 12px">{{ filteredDatabases.length }} 个实例</span>
           </div>
@@ -365,6 +356,10 @@ const typeFilters = [
   { value: 'redis', label: 'Redis' },
 ]
 
+const typeTabs = computed(() =>
+  typeFilters.map((t) => ({ id: t.value, label: t.label, count: countByType(t.value) }))
+)
+
 const filteredDatabases = computed(() =>
   filterType.value === 'all'
     ? databases.value
@@ -613,28 +608,4 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.chip-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.chip--active {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-
-.chip__count {
-  padding: 0 5px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-3);
-  font-size: 10px;
-  line-height: 16px;
-}
-
-.chip--active .chip__count {
-  background: var(--color-surface);
-}
 </style>

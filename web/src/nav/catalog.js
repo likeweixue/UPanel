@@ -305,14 +305,6 @@ export const navGroups = [
         query: { tab: 'audit' },
         keywords: ['审计', '登录记录', 'audit', 'login'],
       },
-      {
-        id: 'email',
-        label: '邮件通知',
-        description: '配置 SMTP 并发送测试邮件',
-        icon: 'mail',
-        to: '/email-notify',
-        keywords: ['邮件', 'email', 'smtp', '通知'],
-      },
     ],
   },
   {
@@ -335,6 +327,15 @@ export const navGroups = [
         to: '/settings',
         query: { tab: 'account' },
         keywords: ['账号', '密码', 'password', 'account'],
+      },
+      {
+        id: 'email',
+        label: '邮件通知',
+        description: '配置 SMTP 并发送测试邮件',
+        icon: 'mail',
+        to: '/settings',
+        query: { tab: 'email' },
+        keywords: ['邮件', 'email', 'smtp', '通知'],
       },
       {
         id: 'gateway-settings',
@@ -377,7 +378,6 @@ export const primaryNav = [
 export const secondaryNav = [
   { id: 'cron', label: '计划任务', icon: 'clock', to: '/cron' },
   { id: 'ssh', label: 'SSH 服务', icon: 'terminal', to: '/ssh' },
-  { id: 'email', label: '邮件通知', icon: 'mail', to: '/email-notify' },
   { id: 'settings', label: '面板设置', icon: 'settings', to: '/settings' },
 ]
 

@@ -538,6 +538,91 @@
   flex: 0 0 auto;
 }
 
+/* ---------- sidebar on the right ---------- */
+.app-shell.is-sidebar-right .app-drawer {
+  left: auto;
+  right: 0;
+  border-right: 0;
+  border-left: 1px solid var(--color-border);
+}
+
+.app-shell.is-sidebar-right .app-main {
+  margin-left: 0;
+  margin-right: var(--drawer-w);
+}
+
+.app-shell.is-sidebar-right .app-footer {
+  left: 0;
+  right: var(--drawer-w);
+}
+
+.app-shell.is-sidebar-right .drawer-nav__link.is-active::before {
+  left: auto;
+  right: -10px;
+  border-radius: 3px 0 0 3px;
+}
+
+.app-shell.is-sidebar-right.is-sidebar-collapsed .app-main {
+  margin-left: 0;
+  margin-right: 64px;
+}
+
+.app-shell.is-sidebar-right.is-sidebar-collapsed .app-footer {
+  left: 0;
+  right: 64px;
+}
+
+.app-shell.is-sidebar-right.is-sidebar-collapsed .drawer-nav__link.is-active::before {
+  right: -8px;
+}
+
+/* ---------- drawer resize handle ---------- */
+.app-drawer__resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -3px;
+  width: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  z-index: 3;
+}
+
+.app-drawer__resize::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: transparent;
+  transition: background 120ms var(--ease);
+}
+
+.app-drawer__resize:hover::after {
+  background: var(--color-border-strong);
+}
+
+body.is-resizing-drawer {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.is-resizing-drawer .app-drawer__resize::after {
+  background: var(--color-primary);
+}
+
+.app-shell.is-sidebar-right .app-drawer__resize {
+  right: auto;
+  left: -3px;
+}
+
+.app-shell.is-sidebar-collapsed .app-drawer__resize {
+  display: none;
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 1024px) {
   .app-header__toggle {
@@ -548,6 +633,10 @@
     transform: translateX(-100%);
     box-shadow: var(--shadow-pop);
     width: 280px;
+  }
+
+  .app-shell.is-sidebar-right .app-drawer {
+    transform: translateX(100%);
   }
 
   body.drawer-open .app-drawer {
@@ -570,6 +659,11 @@
   .app-main,
   .app-shell.is-sidebar-collapsed .app-main {
     margin-left: 0;
+  }
+
+  .app-shell.is-sidebar-right .app-main,
+  .app-shell.is-sidebar-right.is-sidebar-collapsed .app-main {
+    margin-right: 0;
   }
 
   .app-shell.is-sidebar-collapsed .app-drawer {

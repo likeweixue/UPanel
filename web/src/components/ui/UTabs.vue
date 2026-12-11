@@ -1,5 +1,5 @@
 <template>
-  <div class="tabs-shell">
+  <div class="tabs-shell" :class="{ 'tabs-shell--bare': bare }">
     <div class="tabs" role="tablist" :aria-label="ariaLabel" @keydown="onKeydown">
       <button
         v-for="tab in tabs"
@@ -20,6 +20,7 @@
       </button>
     </div>
     <div
+      v-if="!bare"
       :id="panelId"
       class="tabs__panel"
       role="tabpanel"
@@ -28,6 +29,7 @@
     >
       <slot />
     </div>
+    <slot v-else />
   </div>
 </template>
 
@@ -38,6 +40,7 @@ const props = defineProps({
   tabs: { type: Array, required: true },
   modelValue: { type: String, required: true },
   ariaLabel: { type: String, default: '标签页' },
+  bare: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])

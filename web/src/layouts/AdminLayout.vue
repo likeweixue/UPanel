@@ -1,5 +1,5 @@
 <template>
-  <div class="app-shell" :class="{ 'is-sidebar-collapsed': sidebarCollapsed && !isMobile, 'has-fixed-footer': footer.visible }">
+  <div class="app-shell" :class="{ 'is-sidebar-collapsed': sidebarCollapsed && !isMobile, 'is-sidebar-right': sidebarSide === 'right', 'has-fixed-footer': footer.visible }">
     <a class="skip-link" href="#main-content">跳到主要内容</a>
 
     <header class="app-header">
@@ -139,7 +139,15 @@
           @click="menuConfigOpen = true"
         >
           <UIcon name="settings" :size="16" />
-          <span v-if="!sidebarCollapsed || isMobile">菜单设置</span>
+        </button>
+        <button
+          type="button"
+          class="drawer-action"
+          :title="sideToggleLabel"
+          :aria-label="sideToggleLabel"
+          @click="toggleSidebarSide"
+        >
+          <UIcon name="arrow-left-right" :size="16" />
         </button>
       </div>
 
@@ -155,6 +163,14 @@
           Docker 未连接，部分功能不可用
         </div>
       </div>
+
+      <button
+        type="button"
+        class="app-drawer__resize"
+        aria-label="拖拽调整侧边栏宽度"
+        title="拖拽调整宽度"
+        @pointerdown="onResizeStart"
+      />
     </aside>
 
     <div class="app-main" :inert="isMobile && drawerOpen">
@@ -303,6 +319,11 @@ const drawerOpen = ref(false)
 const isMobile = ref(false)
 const MENU_KEY = 'upanel_sidebar_menu'
 const COLLAPSE_KEY = 'upanel_sidebar_collapsed'
+const SIDE_KEY = 'upanel_sidebar_side'
+const WIDTH_KEY = 'upanel_sidebar_width'
+const MIN_DRAWER_W = 160
+const MAX_DRAWER_W = 420
+const COLLAPSE_THRESHOLD = 96
 const drawerItemMap = Object.fromEntries(
   [...primaryNav, ...secondaryNav].map((item) => [item.id, item])
 )
@@ -314,6 +335,11 @@ const defaultMenuConfig = {
 const menuConfig = reactive(loadMenuConfig())
 const menuConfigOpen = ref(false)
 const sidebarCollapsed = ref(localStorage.getItem(COLLAPSE_KEY) === 'true')
+const sidebarSide = ref(localStorage.getItem(SIDE_KEY) === 'right' ? 'right' : 'left')
+const savedWidth = Number(localStorage.getItem(WIDTH_KEY))
+const drawerWidth = ref(
+  savedWidth >= MIN_DRAWER_W && savedWidth <= MAX_DRAWER_W ? savedWidth : 248
+)
 const footer = reactive({
   visible: true,
   text: 'UPanel',
@@ -429,8 +455,23 @@ const menuConfigGroups = computed(() => [
 const sidebarToggleLabel = computed(() =>
   isMobile.value ? '关闭侧边栏' : sidebarCollapsed.value ? '展开侧边栏' : '收起侧边栏'
 )
-const sidebarToggleIcon = computed(() =>
-  isMobile.value ? 'x' : sidebarCollapsed.value ? 'chevron-right' : 'chevron-left'
+const sidebarToggleIcon = computed(() => {
+  if (isMobile.value) return 'x'
+  const collapsed = sidebarCollapsed.value
+  if (sidebarSide.value === 'right') return collapsed ? 'chevron-left' : 'chevron-right'
+  return collapsed ? 'chevron-right' : 'chevron-left'
+})
+const sideToggleLabel = computed(() =>
+  sidebarSide.value === 'left' ? '侧边栏移到右侧' : '侧边栏移到左侧'
+)
+
+watch(
+  [sidebarCollapsed, drawerWidth],
+  () => {
+    const w = sidebarCollapsed.value ? 64 : drawerWidth.value
+    document.documentElement.style.setProperty('--drawer-w', `${w}px`)
+  },
+  { immediate: true }
 )
 
 function isMenuItemVisible(id) {
@@ -467,6 +508,51 @@ function toggleSidebar() {
   }
   sidebarCollapsed.value = !sidebarCollapsed.value
   localStorage.setItem(COLLAPSE_KEY, String(sidebarCollapsed.value))
+}
+
+function toggleSidebarSide() {
+  if (isMobile.value) return
+  sidebarSide.value = sidebarSide.value === 'left' ? 'right' : 'left'
+  localStorage.setItem(SIDE_KEY, sidebarSide.value)
+}
+
+let resizing = false
+function onResizeStart(event) {
+  if (isMobile.value || sidebarCollapsed.value) return
+  resizing = true
+  document.body.classList.add('is-resizing-drawer')
+  window.addEventListener('pointermove', onResizeMove)
+  window.addEventListener('pointerup', onResizeEnd)
+  event.preventDefault()
+}
+
+function onResizeMove(event) {
+  if (!resizing) return
+  const raw = sidebarSide.value === 'left' ? event.clientX : window.innerWidth - event.clientX
+  if (raw <= COLLAPSE_THRESHOLD) {
+    if (!sidebarCollapsed.value) {
+      sidebarCollapsed.value = true
+      localStorage.setItem(COLLAPSE_KEY, 'true')
+    }
+    return
+  }
+  if (sidebarCollapsed.value) {
+    sidebarCollapsed.value = false
+    localStorage.setItem(COLLAPSE_KEY, 'false')
+  }
+  const next = Math.max(MIN_DRAWER_W, Math.min(MAX_DRAWER_W, Math.round(raw)))
+  if (next !== drawerWidth.value) {
+    drawerWidth.value = next
+    localStorage.setItem(WIDTH_KEY, String(next))
+  }
+}
+
+function onResizeEnd() {
+  if (!resizing) return
+  resizing = false
+  document.body.classList.remove('is-resizing-drawer')
+  window.removeEventListener('pointermove', onResizeMove)
+  window.removeEventListener('pointerup', onResizeEnd)
 }
 
 function applyUiSettings(data) {
@@ -632,7 +718,10 @@ onBeforeUnmount(() => {
   if (mobileMedia) mobileMedia.removeEventListener('change', onMobileChange)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('upanel:settings-updated', onSettingsUpdated)
+  window.removeEventListener('pointermove', onResizeMove)
+  window.removeEventListener('pointerup', onResizeEnd)
   document.body.classList.remove('drawer-open')
+  document.body.classList.remove('is-resizing-drawer')
   closeUserMenu()
 })
 </script>

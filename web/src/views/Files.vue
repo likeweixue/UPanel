@@ -9,6 +9,32 @@
         <p class="page__subtitle truncate">{{ currentAbs || '正在读取文件系统…' }}</p>
       </div>
       <div class="page__actions">
+        <div class="view-switch" role="group" aria-label="视图切换">
+          <button
+            type="button"
+            class="view-switch__btn"
+            :class="{ active: fileView === 'list' }"
+            title="列表视图"
+            aria-label="列表视图"
+            @click="setView('list')"
+          ><UIcon name="list" :size="15" /></button>
+          <button
+            type="button"
+            class="view-switch__btn"
+            :class="{ active: fileView === 'gallery' }"
+            title="画廊视图"
+            aria-label="画廊视图"
+            @click="setView('gallery')"
+          ><UIcon name="grid" :size="15" /></button>
+          <button
+            type="button"
+            class="view-switch__btn"
+            :class="{ active: fileView === 'columns' }"
+            title="分栏视图"
+            aria-label="分栏视图"
+            @click="setView('columns')"
+          ><UIcon name="columns" :size="15" /></button>
+        </div>
         <UButton icon="refresh" label="刷新" :loading="loading" @click="loadPath(currentPath)" />
         <UButton icon="folder" label="新建文件夹" @click="openCreate('folder')" />
         <UButton icon="file" label="新建文件" @click="openCreate('file')" />
@@ -21,7 +47,7 @@
       <div class="alert__body">{{ error }}</div>
     </div>
 
-    <div class="toolbar">
+    <div class="toolbar path-toolbar">
       <nav class="breadcrumb" aria-label="当前目录">
         <button type="button" class="breadcrumb__item" @click="loadPath('')">
           <UIcon name="home" :size="14" /> 根目录
@@ -68,7 +94,7 @@
       </UEmpty>
     </div>
 
-    <div v-else class="table-wrap">
+    <div v-else-if="fileView === 'list'" class="table-wrap">
       <table class="table">
         <caption class="sr-only">目录文件列表</caption>
         <thead>
@@ -139,6 +165,48 @@
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div v-else-if="fileView === 'gallery'" class="file-gallery">
+      <div
+        v-for="entry in filteredEntries"
+        :key="entry.path"
+        class="file-gallery__card"
+        @click="openEntry(entry)"
+      >
+        <div class="file-gallery__actions" @click.stop>
+          <UButton v-if="!entry.isDir" variant="ghost" icon-only size="sm" icon="eye" title="编辑" @click="openEditor(entry)" />
+          <UButton v-if="!entry.isDir" variant="ghost" icon-only size="sm" icon="download" title="下载" @click="downloadEntry(entry)" />
+          <UButton variant="ghost" icon-only size="sm" icon="edit" title="重命名" @click="openRename(entry)" />
+          <UButton variant="ghost" icon-only size="sm" icon="trash" title="删除" @click="openDelete(entry)" />
+        </div>
+        <div class="file-gallery__icon" :class="{ 'file-gallery__icon--dir': entry.isDir }">
+          <UIcon :name="fileIcon(entry)" :size="26" />
+        </div>
+        <div class="file-gallery__name truncate" :title="entry.name">{{ entry.name }}</div>
+        <div class="file-gallery__meta">{{ entry.isDir ? '目录' : formatBytes(entry.size) }}</div>
+      </div>
+    </div>
+
+    <div v-else class="file-columns">
+      <div v-for="(col, idx) in columns" :key="col.path || '__root__'" class="file-column">
+        <div class="file-column__head">{{ colLabel(idx) }}</div>
+        <div v-if="col.loading" class="file-column__empty"><span class="spinner" /> 加载中…</div>
+        <ul v-else class="file-column__list">
+          <li
+            v-for="entry in col.entries"
+            :key="entry.path"
+            class="file-column__item"
+            :class="{ 'is-active': columnActive(idx, entry) }"
+            @click="openEntry(entry)"
+          >
+            <UIcon :name="fileIcon(entry)" :size="14" />
+            <span class="truncate">{{ entry.name }}</span>
+            <UIcon v-if="entry.isDir" name="chevron-right" :size="11" class="subtle" />
+          </li>
+          <li v-if="!col.loading && !col.entries.length" class="file-column__empty">空</li>
+        </ul>
+      </div>
     </div>
 
     <div class="alert alert--info">
@@ -267,7 +335,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UButton from '@/components/ui/UButton.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
@@ -291,6 +359,18 @@ const entries = ref([])
 const loading = ref(false)
 const error = ref('')
 const search = ref('')
+const VIEW_KEY = 'upanel_file_view'
+const fileView = ref(
+  ['list', 'gallery', 'columns'].includes(localStorage.getItem(VIEW_KEY))
+    ? localStorage.getItem(VIEW_KEY)
+    : 'list'
+)
+const listingCache = reactive({})
+
+function setView(view) {
+  fileView.value = view
+  localStorage.setItem(VIEW_KEY, view)
+}
 const uploadInput = ref(null)
 const uploadOpen = ref(false)
 const uploadTarget = ref(null)
@@ -311,6 +391,37 @@ const filteredEntries = computed(() => {
   return entries.value.filter((entry) => entry.name.toLowerCase().includes(q))
 })
 
+const colPaths = computed(() => ['', ...breadcrumbs.value.map((c) => c.path)])
+
+const columns = computed(() =>
+  colPaths.value.map((path, idx) => ({
+    path,
+    idx,
+    entries: listingCache[path] || [],
+    loading: !listingCache[path],
+  }))
+)
+
+function colLabel(idx) {
+  const p = colPaths.value[idx]
+  return p ? p.split('/').pop() : '根目录'
+}
+
+function columnActive(idx, entry) {
+  return colPaths.value[idx + 1] === entry.path
+}
+
+async function fetchMissingColumns() {
+  const missing = colPaths.value.filter((p) => !listingCache[p])
+  if (!missing.length) return
+  await Promise.allSettled(
+    missing.map(async (p) => {
+      const res = await fileApi.list(p)
+      listingCache[p] = res.data || []
+    })
+  )
+}
+
 function fileIcon(entry) {
   if (entry.isDir) return 'folder'
   const ext = (entry.extension || '').toLowerCase()
@@ -329,6 +440,8 @@ async function loadPath(path) {
     entries.value = res.data || []
     currentPath.value = res.relative_path || path || ''
     currentAbs.value = res.current_path || ''
+    listingCache[currentPath.value] = res.data || []
+    await fetchMissingColumns()
   } catch (e) {
     error.value = errText(e, '读取目录失败')
     entries.value = []
@@ -611,5 +724,167 @@ onMounted(async () => {
 
 a.btn {
   text-decoration: none;
+}
+
+.path-toolbar {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+}
+
+.view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+}
+
+.view-switch__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 22px;
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 1px);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.view-switch__btn:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.view-switch__btn.active {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+}
+
+.file-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.file-gallery__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color var(--transition);
+}
+
+.file-gallery__card:hover {
+  border-color: var(--color-primary-border);
+}
+
+.file-gallery__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius);
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+}
+
+.file-gallery__icon--dir {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.file-gallery__name {
+  max-width: 100%;
+  font-size: 12px;
+}
+
+.file-gallery__meta {
+  font-size: 10px;
+  color: var(--color-text-muted);
+}
+
+.file-gallery__actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: none;
+  gap: 2px;
+}
+
+.file-gallery__card:hover .file-gallery__actions {
+  display: flex;
+}
+
+.file-columns {
+  display: flex;
+  gap: 8px;
+  min-height: 340px;
+  overflow-x: auto;
+}
+
+.file-column {
+  flex: 0 0 200px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.file-column__head {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.file-column__list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.file-column__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: var(--radius-xs);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.file-column__item:hover {
+  background: var(--color-surface-2);
+}
+
+.file-column__item.is-active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.file-column__empty {
+  padding: 10px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  text-align: center;
 }
 </style>

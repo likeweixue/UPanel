@@ -117,6 +117,10 @@ const ICONS = {
   edit: '<path d="M4 20h4l11-11a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   loader: '<path d="M12 3a9 9 0 1 0 9 9"/>',
   cloud: '<path d="M7 18a5 5 0 0 1-.5-10A6 6 0 0 1 18 9a4 4 0 0 1-.5 9z"/>',
+  'arrow-left-right':
+    '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+  columns:
+    '<rect x="3" y="4" width="6" height="16" rx="1"/><rect x="10.5" y="4" width="5" height="16" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/>',
 }
 
 const inner = computed(() => ICONS[props.name] || ICONS.info)

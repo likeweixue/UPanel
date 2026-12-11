@@ -362,7 +362,7 @@
             </div>
             <div v-if="settings.footerVisible" class="footer-preview" aria-hidden="true">
               <span>{{ settings.footerText || 'UPanel' }}</span>
-              <span v-if="settings.footerShowVersion" class="subtle">{{ panelInfo.version || 'v0.1.9' }}</span>
+              <span v-if="settings.footerShowVersion" class="subtle">{{ panelInfo.version || 'v0.9.10' }}</span>
               <span class="grow" />
               <span v-if="settings.footerShowGithub" class="row" style="gap: 4px">
                 <UIcon name="github" :size="13" /> GitHub
@@ -370,6 +370,11 @@
             </div>
           </div>
         </UWidget>
+      </div>
+
+      <!-- 邮件通知 -->
+      <div v-else-if="activeTab === 'email'">
+        <EmailNotifyPanel />
       </div>
 
       <!-- 关于 -->
@@ -451,6 +456,7 @@ import USwitch from '@/components/ui/USwitch.vue'
 import UTabs from '@/components/ui/UTabs.vue'
 import UTextarea from '@/components/ui/UTextarea.vue'
 import UWidget from '@/components/ui/UWidget.vue'
+import EmailNotifyPanel from './email/EmailNotifyPanel.vue'
 import { authApi, dockerApi, errText, gatewayApi, panelApi, settingsApi } from '@/api'
 import { useAuth } from '@/composables/useAuth'
 import { setCornerRadius, useTheme } from '@/composables/useTheme'
@@ -461,7 +467,7 @@ const router = useRouter()
 const { authState, clear } = useAuth()
 const { themeState, setTheme, setDensity, customThemes, loadCustomThemes } = useTheme()
 
-const tabIds = ['panel', 'account', 'gateway', 'docker', 'appearance', 'about']
+const tabIds = ['panel', 'account', 'gateway', 'docker', 'appearance', 'email', 'about']
 const activeTab = ref(tabIds.includes(route.query.tab) ? route.query.tab : 'panel')
 const tabs = [
   { id: 'panel', label: '面板', icon: 'settings' },
@@ -469,6 +475,7 @@ const tabs = [
   { id: 'gateway', label: '网关', icon: 'network' },
   { id: 'docker', label: 'Docker', icon: 'server' },
   { id: 'appearance', label: '外观', icon: 'sun' },
+  { id: 'email', label: '邮件通知', icon: 'mail' },
   { id: 'about', label: '关于', icon: 'info' },
 ]
 

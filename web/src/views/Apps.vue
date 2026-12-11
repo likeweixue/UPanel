@@ -22,24 +22,12 @@
 
     <UTabs v-model="activeTab" :tabs="tabs" aria-label="应用商店标签页">
       <div v-if="activeTab === 'store'" class="stack">
+        <UTabs v-model="categoryFilter" :tabs="categoryTabs" bare aria-label="应用分类" />
         <div class="toolbar">
           <div class="toolbar__left">
             <div class="input-affix" style="width: 260px">
               <UIcon name="search" :size="15" class="subtle" style="position: absolute; left: 10px" />
               <input v-model="search" class="input" placeholder="搜索应用名称或描述" style="padding-left: 32px" />
-            </div>
-            <div class="chip-row" role="group" aria-label="应用分类筛选">
-              <button
-                v-for="category in categories"
-                :key="category.value"
-                type="button"
-                class="chip"
-                :class="{ 'chip--active': categoryFilter === category.value }"
-                :aria-pressed="categoryFilter === category.value ? 'true' : 'false'"
-                @click="categoryFilter = category.value"
-              >
-                {{ category.label }}
-              </button>
             </div>
           </div>
         </div>
@@ -64,6 +52,18 @@
               </div>
             </div>
             <p class="app-card__desc">{{ app.description }}</p>
+            <div class="app-card__links">
+              <a
+                v-for="link in appLinks(app.key)"
+                :key="link.key"
+                class="app-card__link"
+                :href="link.url"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <UIcon name="external" :size="11" /> {{ link.label }}
+              </a>
+            </div>
             <div class="app-card__meta">
               <span class="mono">{{ app.versions.slice(0, 3).join(' / ') }}</span>
               <UButton
@@ -349,6 +349,17 @@ const categories = [
   { value: 'storage', label: '存储' },
 ]
 
+const categoryTabs = computed(() =>
+  categories.map((c) => ({
+    id: c.value,
+    label: c.label,
+    count:
+      c.value === 'all'
+        ? apps.value.length
+        : apps.value.filter((a) => a.category === c.value).length,
+  }))
+)
+
 const filteredApps = computed(() => {
   const q = search.value.trim().toLowerCase()
   return apps.value.filter((app) => {
@@ -360,6 +371,31 @@ const filteredApps = computed(() => {
 
 function categoryLabel(category) {
   return { web: 'Web 服务', database: '数据库', tools: '管理工具', website: '建站', storage: '存储' }[category] || category
+}
+
+const APP_LINKS = {
+  nginx: { official: 'https://nginx.org', source: 'https://github.com/nginx/nginx', community: 'https://forum.nginx.org', docs: 'https://nginx.org/en/docs/' },
+  openresty: { official: 'https://openresty.org', source: 'https://github.com/openresty/openresty', community: 'https://groups.google.com/g/openresty-en', docs: 'https://openresty.org/en/' },
+  mysql: { official: 'https://www.mysql.com', source: 'https://github.com/mysql/mysql-server', community: 'https://forums.mysql.com', docs: 'https://dev.mysql.com/doc/' },
+  postgres: { official: 'https://www.postgresql.org', source: 'https://github.com/postgres/postgres', community: 'https://www.postgresql.org/community/', docs: 'https://www.postgresql.org/docs/' },
+  redis: { official: 'https://redis.io', source: 'https://github.com/redis/redis', community: 'https://github.com/redis/redis/discussions', docs: 'https://redis.io/docs/latest/' },
+  mariadb: { official: 'https://mariadb.org', source: 'https://github.com/MariaDB/server', community: 'https://mariadb.com/kb/en/community/', docs: 'https://mariadb.com/kb/en/' },
+  phpmyadmin: { official: 'https://www.phpmyadmin.net', source: 'https://github.com/phpmyadmin/phpmyadmin', community: 'https://stackoverflow.com/questions/tagged/phpmyadmin', docs: 'https://docs.phpmyadmin.net/' },
+  wordpress: { official: 'https://wordpress.org', source: 'https://github.com/WordPress/WordPress', community: 'https://wordpress.org/support/forums/', docs: 'https://wordpress.org/documentation/' },
+  portainer: { official: 'https://www.portainer.io', source: 'https://github.com/portainer/portainer', community: 'https://github.com/portainer/portainer/discussions', docs: 'https://docs.portainer.io/' },
+  minio: { official: 'https://min.io', source: 'https://github.com/minio/minio', community: 'https://github.com/minio/minio/discussions', docs: 'https://min.io/docs/' },
+}
+
+const LINK_FIELDS = [
+  { key: 'official', label: '官网' },
+  { key: 'source', label: '开源' },
+  { key: 'community', label: '社区' },
+  { key: 'docs', label: '文档' },
+]
+
+function appLinks(key) {
+  const map = APP_LINKS[key] || {}
+  return LINK_FIELDS.filter((f) => map[f.key]).map((f) => ({ ...f, url: map[f.key] }))
 }
 
 // install
@@ -584,16 +620,23 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
-.chip-row {
+.app-card__links {
   display: flex;
-  align-items: center;
-  gap: 6px;
   flex-wrap: wrap;
+  gap: 14px;
+  margin: -2px 0 2px;
 }
 
-.chip--active {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
+.app-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.app-card__link:hover {
   color: var(--color-primary);
 }
 </style>
