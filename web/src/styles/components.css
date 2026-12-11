@@ -73,12 +73,6 @@
   letter-spacing: -0.01em;
 }
 
-.page__subtitle {
-  margin-top: 4px;
-  color: var(--color-text-muted);
-  font-size: var(--text-md);
-}
-
 .page__actions {
   display: flex;
   align-items: center;
@@ -2225,9 +2219,9 @@
   justify-content: center;
   flex: 0 0 auto;
   border-radius: calc(var(--radius-ui) + 2px);
-  background: linear-gradient(145deg, var(--logo-from) 0%, var(--logo-to) 100%);
-  color: var(--logo-text, #ffffff);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 2px 7px var(--logo-shadow);
+  background: #000000;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 2px 7px rgba(0, 0, 0, 0.22);
   font-weight: 800;
   letter-spacing: -0.09em;
   line-height: 1;

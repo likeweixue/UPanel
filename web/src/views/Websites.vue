@@ -1,19 +1,21 @@
 <template>
   <div class="page">
     <div class="page-shell">
+    <Teleport defer to="#app-page-header">
     <header class="page__header">
       <div>
         <div class="page__title-row">
           <h1 class="page__title">网站</h1>
           <span class="badge badge--primary">{{ sites.length }}</span>
         </div>
-        <p class="page__subtitle">统一网关按域名转发到静态目录、PHP-FPM 或反代容器</p>
       </div>
       <div class="page__actions">
         <UButton icon="refresh" label="刷新" :loading="loading" @click="loadSites" />
         <UButton variant="primary" icon="plus" label="创建网站" @click="openCreate" />
       </div>
     </header>
+    </Teleport>
+    <Teleport defer to="#app-page-subtitle">统一网关按域名转发到静态目录、PHP-FPM 或反代容器</Teleport>
 
     <div v-if="error" class="alert alert--danger" role="alert">
       <UIcon name="alert" :size="16" class="alert__icon" />
@@ -53,10 +55,11 @@
             <thead>
               <tr>
                 <th scope="col">域名</th>
+                <th scope="col">网站根目录</th>
                 <th scope="col">类型</th>
                 <th scope="col">状态</th>
                 <th scope="col">HTTPS</th>
-                <th scope="col">网站根目录</th>
+                <th scope="col">备注</th>
                 <th scope="col" style="text-align: right">操作</th>
               </tr>
             </thead>
@@ -75,11 +78,23 @@
                       <UIcon name="external" :size="12" />
                     </a>
                     <span v-else class="table__primary">{{ site.domain }}</span>
-                    <span v-if="site.remark" class="subtle" style="font-size: 11px">{{ site.remark }}</span>
                     <span v-if="site.aliases && site.aliases.length" class="subtle" style="font-size: 11px">
                       别名：{{ site.aliases.join(', ') }}
                     </span>
                   </div>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    class="site-root-button"
+                    :aria-label="`打开 ${site.domain} 的网站根目录`"
+                    title="打开网站根目录"
+                    @click="openSiteFiles(site)"
+                  >
+                    <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="20" height="20" aria-hidden="true">
+                      <path fill="currentColor" d="M878.08 448H241.92l-96 384h636.16l96-384zM832 384v-64H485.76L357.504 192H128v448l57.92-231.744A32 32 0 0 1 216.96 384H832zm-24.96 512H96a32 32 0 0 1-32-32V160a32 32 0 0 1 32-32h287.872l128.384 128H864a32 32 0 0 1 32 32v96h23.04a32 32 0 0 1 31.04 39.744l-112 448A32 32 0 0 1 807.04 896z" />
+                    </svg>
+                  </button>
                 </td>
                 <td><span class="badge" :class="typeBadge(site.type)">{{ typeLabel(site.type) }}</span></td>
                 <td><UStatusDot :status="site.status" :text="statusLabel(site.status)" /></td>
@@ -89,12 +104,17 @@
                   </span>
                 </td>
                 <td>
-                  <div class="row" style="gap: 4px; flex-wrap: nowrap">
-                    <code class="code--inline truncate" style="max-width: 240px">{{ site.rootDir }}</code>
-                    <button class="copy-btn" type="button" aria-label="复制网站根目录" @click="copy(site.rootDir)">
-                      <UIcon name="copy" :size="13" />
-                    </button>
-                  </div>
+                  <input
+                    v-model="remarkDrafts[site.domain]"
+                    class="input site-remark-input"
+                    type="text"
+                    maxlength="200"
+                    placeholder="点击添加备注"
+                    :aria-label="`${site.domain} 的备注`"
+                    :disabled="remarkSaving[site.domain]"
+                    @blur="saveRemark(site)"
+                    @keydown.enter.prevent="$event.target.blur()"
+                  />
                 </td>
                 <td>
                   <div class="table__actions">
@@ -541,8 +561,8 @@ import UWidget from '@/components/ui/UWidget.vue'
 import USwitch from '@/components/ui/USwitch.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import { errText, gatewayApi, siteApi } from '@/api'
-import { copyText, statusLabel } from '@/composables/useFormat'
-import { toastError, toastSuccess, toastWarning } from '@/composables/useToast'
+import { statusLabel } from '@/composables/useFormat'
+import { toastError, toastSuccess } from '@/composables/useToast'
 
 const route = useRoute()
 const router = useRouter()
@@ -551,6 +571,8 @@ const sites = ref([])
 const loading = ref(false)
 const error = ref('')
 const search = ref('')
+const remarkDrafts = reactive({})
+const remarkSaving = reactive({})
 const busyDomain = ref('')
 const repairing = ref(false)
 const gateway = reactive({ state: 'unknown', httpPort: '', httpsPort: '', image: '', container: '', error: '' })
@@ -638,12 +660,38 @@ function siteUrl(site) {
   return `${site.sslEnabled ? 'https' : 'http'}://${site.domain}`
 }
 
+function openSiteFiles(site) {
+  router.push({ path: '/files', query: { path: site.rootDir } })
+}
+
+async function saveRemark(site) {
+  const remark = (remarkDrafts[site.domain] || '').trim()
+  if (remarkSaving[site.domain]) return
+  if (remark === (site.remark || '')) {
+    remarkDrafts[site.domain] = site.remark || ''
+    return
+  }
+  remarkSaving[site.domain] = true
+  try {
+    await siteApi.update(site.domain, { remark })
+    site.remark = remark
+    remarkDrafts[site.domain] = remark
+    toastSuccess('备注已保存', site.domain)
+  } catch (e) {
+    remarkDrafts[site.domain] = site.remark || ''
+    toastError('保存备注失败', errText(e))
+  } finally {
+    remarkSaving[site.domain] = false
+  }
+}
+
 async function loadSites() {
   loading.value = true
   error.value = ''
   try {
     const res = await siteApi.list()
     sites.value = res.data || []
+    for (const site of sites.value) remarkDrafts[site.domain] = site.remark || ''
     if (!logDomain.value && sites.value.length > 0) logDomain.value = sites.value[0].domain
   } catch (e) {
     error.value = errText(e, '加载网站列表失败')
@@ -875,15 +923,6 @@ async function loadLogs() {
   }
 }
 
-async function copy(text) {
-  try {
-    await copyText(text)
-    toastSuccess('已复制')
-  } catch (e) {
-    toastWarning('复制失败', '请手动选择文本复制')
-  }
-}
-
 watch(activeTab, (tab) => {
   if (route.query.tab !== tab) {
     router.replace({ path: route.path, query: { ...route.query, tab } })
@@ -916,3 +955,31 @@ onMounted(async () => {
   if (activeTab.value === 'logs' && logDomain.value) loadLogs()
 })
 </script>
+
+<style scoped>
+.site-root-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.site-root-button:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.site-remark-input {
+  width: 180px;
+  min-width: 140px;
+  height: 30px;
+  padding: 4px 8px;
+  font-size: var(--text-sm);
+}
+</style>

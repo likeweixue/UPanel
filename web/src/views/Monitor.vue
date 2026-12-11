@@ -1,18 +1,20 @@
 <template>
   <div class="page">
     <div class="page-shell">
+    <Teleport defer to="#app-page-header">
     <header class="page__header">
       <div>
         <div class="page__title-row">
           <h1 class="page__title">资源监控</h1>
           <UStatusDot :status="info ? 'running' : 'unknown'" :text="info ? '实时采样' : '等待数据'" />
         </div>
-        <p class="page__subtitle">每 5 秒自动刷新 · 数据来自宿主机与 Docker</p>
       </div>
       <div class="page__actions">
         <UButton icon="refresh" label="立即刷新" :loading="loading" @click="loadInfo" />
       </div>
     </header>
+    </Teleport>
+    <Teleport defer to="#app-page-subtitle">每 5 秒自动刷新 · 数据来自宿主机与 Docker</Teleport>
 
     <div v-if="error" class="alert alert--danger" role="alert">
       <UIcon name="alert" :size="16" class="alert__icon" />

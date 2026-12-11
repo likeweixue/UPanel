@@ -1,13 +1,13 @@
 <template>
   <div class="page">
     <div class="page-shell">
+    <Teleport defer to="#app-page-header">
     <header class="page__header">
       <div>
         <div class="page__title-row">
           <h1 class="page__title">面板设置</h1>
           <span class="badge">{{ panelInfo.version || '—' }}</span>
         </div>
-        <p class="page__subtitle">账号、端口、安全入口、网关、Docker 与外观</p>
       </div>
       <div class="page__actions">
         <UButton icon="refresh" label="重新加载" :loading="loading" @click="loadAll" />
@@ -29,6 +29,8 @@
         />
       </div>
     </header>
+    </Teleport>
+    <Teleport defer to="#app-page-subtitle">账号、端口、安全入口、网关、Docker 与外观</Teleport>
 
     <div v-if="error" class="alert alert--danger" role="alert">
       <UIcon name="alert" :size="16" class="alert__icon" />
@@ -362,7 +364,7 @@
             </div>
             <div v-if="settings.footerVisible" class="footer-preview" aria-hidden="true">
               <span>{{ settings.footerText || 'UPanel' }}</span>
-              <span v-if="settings.footerShowVersion" class="subtle">{{ panelInfo.version || 'v0.9.10' }}</span>
+              <span v-if="settings.footerShowVersion" class="subtle">{{ panelInfo.version || 'v0.9.11' }}</span>
               <span class="grow" />
               <span v-if="settings.footerShowGithub" class="row" style="gap: 4px">
                 <UIcon name="github" :size="13" /> GitHub

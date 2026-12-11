@@ -1,18 +1,20 @@
 <template>
   <div class="page">
+    <Teleport defer to="#app-page-header">
     <header class="page__header">
       <div>
         <div class="page__title-row">
           <h1 class="page__title">计划任务</h1>
           <span class="badge badge--primary">{{ jobs.length }}</span>
         </div>
-        <p class="page__subtitle">按 cron 表达式定时执行 shell 命令（以面板进程权限运行）</p>
       </div>
       <div class="page__actions">
         <UButton icon="refresh" label="刷新" :loading="loading" @click="loadJobs" />
         <UButton variant="primary" icon="plus" label="新建任务" @click="openCreate" />
       </div>
     </header>
+    </Teleport>
+    <Teleport defer to="#app-page-subtitle">按 cron 表达式定时执行 shell 命令（以面板进程权限运行）</Teleport>
 
     <div v-if="error" class="alert alert--danger" role="alert">
       <UIcon name="alert" :size="16" class="alert__icon" />

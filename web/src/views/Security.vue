@@ -1,6 +1,7 @@
 <template>
   <div class="page">
     <div class="page-shell">
+    <Teleport defer to="#app-page-header">
     <header class="page__header">
       <div>
         <div class="page__title-row">
@@ -10,7 +11,6 @@
             :text="riskCount === 0 ? '基线良好' : `${riskCount} 项待处理`"
           />
         </div>
-        <p class="page__subtitle">安全基线检查、登录审计与防火墙状态（只读）</p>
       </div>
       <div class="page__actions">
         <UButton icon="refresh" label="刷新" :loading="loading" @click="loadAll" />
@@ -18,6 +18,8 @@
         <UButton variant="primary" icon="settings" label="面板设置" @click="go('/settings')" />
       </div>
     </header>
+    </Teleport>
+    <Teleport defer to="#app-page-subtitle">安全基线检查、登录审计与防火墙状态（只读）</Teleport>
 
     <div v-if="error" class="alert alert--danger" role="alert">
       <UIcon name="alert" :size="16" class="alert__icon" />

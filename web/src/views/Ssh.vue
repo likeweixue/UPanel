@@ -1,5 +1,6 @@
 <template>
   <div class="page">
+    <Teleport defer to="#app-page-header">
     <header class="page__header">
       <div>
         <div class="page__title-row">
@@ -9,12 +10,13 @@
             :text="ssh?.serviceActive ? 'sshd 运行中' : ssh?.installed ? 'sshd 未运行' : '未检测到'"
           />
         </div>
-        <p class="page__subtitle">只读查看 sshd 配置与安全建议，不在此处修改系统配置</p>
       </div>
       <div class="page__actions">
         <UButton icon="refresh" label="刷新" :loading="loading" @click="load" />
       </div>
     </header>
+    </Teleport>
+    <Teleport defer to="#app-page-subtitle">只读查看 sshd 配置与安全建议，不在此处修改系统配置</Teleport>
 
     <div v-if="error" class="alert alert--danger" role="alert">
       <UIcon name="alert" :size="16" class="alert__icon" />

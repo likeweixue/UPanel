@@ -12,7 +12,7 @@
       @keydown.down.prevent="openPanel"
     >
       <span class="app-header__nav-label">
-        <UIcon name="grid" :size="16" />
+        <UIcon name="black-hole" :size="16" />
         <span class="app-header__nav-text app-header__nav-prefix">后台导航</span>
         <span v-if="currentLabel" class="app-header__nav-text app-header__nav-current">
           <span class="app-header__nav-sep">· </span>{{ currentLabel }}

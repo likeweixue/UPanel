@@ -21,7 +21,7 @@ import (
 )
 
 // Version 面板版本（编译时通过 -ldflags 注入）
-var Version = "v0.9.10"
+var Version = "v0.9.11"
 
 func main() {
 	// 加载配置

@@ -1,12 +1,12 @@
 <template>
   <div class="page">
+    <Teleport defer to="#app-page-header">
     <header class="page__header">
       <div>
         <div class="page__title-row">
           <h1 class="page__title">文件管理</h1>
           <span class="badge">{{ rootPath || '/' }}</span>
         </div>
-        <p class="page__subtitle truncate">{{ currentAbs || '正在读取文件系统…' }}</p>
       </div>
       <div class="page__actions">
         <div class="view-switch" role="group" aria-label="视图切换">
@@ -41,6 +41,8 @@
         <UButton variant="primary" icon="upload" label="上传文件" @click="triggerUpload" />
       </div>
     </header>
+    </Teleport>
+    <Teleport defer to="#app-page-subtitle">{{ currentAbs || '正在读取文件系统…' }}</Teleport>
 
     <div v-if="error" class="alert alert--danger" role="alert">
       <UIcon name="alert" :size="16" class="alert__icon" />
@@ -675,6 +677,16 @@ watch(
   }
 )
 
+function queryFilePath() {
+  const requested = typeof route.query.path === 'string' ? route.query.path : ''
+  if (!requested) return ''
+  const root = rootPath.value.length > 1 ? rootPath.value.replace(/\/+$/, '') : rootPath.value
+  const relative = root !== '/' && (requested === root || requested.startsWith(`${root}/`))
+    ? requested.slice(root.length)
+    : requested
+  return relative.replace(/^\/+/, '')
+}
+
 onMounted(async () => {
   try {
     const res = await fileApi.root()
@@ -682,7 +694,7 @@ onMounted(async () => {
   } catch (e) {
     /* 忽略 */
   }
-  await loadPath('')
+  await loadPath(queryFilePath())
   if (route.query.action === 'upload') setTimeout(triggerUpload, 150)
 })
 </script>

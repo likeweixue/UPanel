@@ -1,18 +1,20 @@
 <template>
   <div class="page">
     <div class="page-shell">
+    <Teleport defer to="#app-page-header">
     <header class="page__header">
       <div>
         <div class="page__title-row">
           <h1 class="page__title">容器</h1>
           <span class="badge badge--primary">{{ containers.length }}</span>
         </div>
-        <p class="page__subtitle">管理 Docker 容器、镜像与数据卷</p>
       </div>
       <div class="page__actions">
         <UButton icon="refresh" label="刷新" :loading="loading" @click="loadAll" />
       </div>
     </header>
+    </Teleport>
+    <Teleport defer to="#app-page-subtitle">管理 Docker 容器、镜像与数据卷</Teleport>
 
     <div v-if="error" class="alert alert--danger" role="alert">
       <UIcon name="alert" :size="16" class="alert__icon" />

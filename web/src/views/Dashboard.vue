@@ -1,5 +1,6 @@
 <template>
   <div class="page dashboard">
+    <Teleport defer to="#app-page-header">
     <header class="page__header">
       <div>
         <div class="page__title-row">
@@ -8,13 +9,14 @@
             <UIcon name="server" :size="13" /> {{ info.hostname }}
           </span>
         </div>
-        <p class="page__subtitle">今天是 {{ today }} · 面板与站点运行状态一览</p>
       </div>
       <div class="page__actions">
         <UButton icon="refresh" :loading="loading" label="刷新" @click="loadAll" />
         <UButton icon="plus" variant="primary" label="创建网站" @click="goCreateSite" />
       </div>
     </header>
+    </Teleport>
+    <Teleport defer to="#app-page-subtitle">今天是 {{ today }} · 面板与站点运行状态一览</Teleport>
 
     <div v-if="loadError" class="alert alert--warning" role="alert">
       <UIcon name="alert" :size="16" class="alert__icon" />

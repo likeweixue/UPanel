@@ -1,19 +1,21 @@
 <template>
   <div class="page">
     <div class="page-shell">
+    <Teleport defer to="#app-page-header">
     <header class="page__header">
       <div>
         <div class="page__title-row">
           <h1 class="page__title">应用商店</h1>
           <span class="badge badge--primary">{{ apps.length }}</span>
         </div>
-        <p class="page__subtitle">一键安装常用服务，端口默认只绑定 127.0.0.1</p>
       </div>
       <div class="page__actions">
         <UButton icon="refresh" label="刷新" :loading="loading" @click="loadAll" />
         <UButton v-if="activeTab === 'installed'" variant="primary" icon="store" label="去商店" @click="activeTab = 'store'" />
       </div>
     </header>
+    </Teleport>
+    <Teleport defer to="#app-page-subtitle">一键安装常用服务，端口默认只绑定 127.0.0.1</Teleport>
 
     <div v-if="error" class="alert alert--danger" role="alert">
       <UIcon name="alert" :size="16" class="alert__icon" />

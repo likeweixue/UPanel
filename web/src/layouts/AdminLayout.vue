@@ -2,65 +2,6 @@
   <div class="app-shell" :class="{ 'is-sidebar-collapsed': sidebarCollapsed && !isMobile, 'is-sidebar-right': sidebarSide === 'right', 'has-fixed-footer': footer.visible }">
     <a class="skip-link" href="#main-content">跳到主要内容</a>
 
-    <header class="app-header">
-      <UButton
-        class="app-header__toggle"
-        variant="ghost"
-        icon-only
-        icon="menu"
-        aria-label="打开导航抽屉"
-        :aria-expanded="drawerOpen ? 'true' : 'false'"
-        aria-controls="app-drawer"
-        @click="toggleDrawer"
-      />
-
-      <router-link to="/dashboard" class="app-header__brand" aria-label="UPanel 管理后台，返回总览">
-        <ULogo size="sm" />
-        <span class="app-header__wordmark">
-          UPanel <span class="app-header__wordmark-muted">Admin</span>
-        </span>
-      </router-link>
-
-      <span class="app-header__divider" aria-hidden="true" />
-
-      <div class="app-header__nav">
-        <AdminNavDropdown ref="navRef" :current-label="currentTitle" />
-      </div>
-
-      <div class="app-header__spacer" />
-
-      <div class="app-header__actions">
-        <span class="app-header__status" :aria-label="`网关状态：${gatewayLabel}`">
-          <UStatusDot :status="gatewayStatus" :aria-label="`网关状态：${gatewayLabel}`" />
-          <span>{{ gatewayShortLabel }}</span>
-        </span>
-
-        <UButton
-          variant="ghost"
-          icon-only
-          :icon="isDark ? 'sun' : 'moon'"
-          :aria-label="isDark ? '切换到浅色主题' : '切换到深色主题'"
-          :title="isDark ? '切换到浅色主题' : '切换到深色主题'"
-          @click="toggleTheme"
-        />
-
-        <button
-          ref="userButtonRef"
-          type="button"
-          class="app-header__user"
-          :aria-expanded="userMenuOpen ? 'true' : 'false'"
-          aria-haspopup="menu"
-          aria-controls="user-menu"
-          @click="toggleUserMenu"
-          @keydown.down.prevent="openUserMenu"
-        >
-          <span class="app-header__avatar" aria-hidden="true">{{ userInitial }}</span>
-          <span class="app-header__user-name">{{ username }}</span>
-          <UIcon name="chevron-down" :size="14" class="subtle" />
-        </button>
-      </div>
-    </header>
-
     <button
       v-if="drawerOpen"
       type="button"
@@ -75,8 +16,16 @@
       aria-label="侧边导航"
       :inert="isMobile && !drawerOpen"
     >
+      <router-link to="/dashboard" class="app-drawer__brand" aria-label="UPanel 管理后台，返回总览">
+        <ULogo size="sm" />
+        <span class="app-drawer__wordmark">UPanel <span class="app-drawer__wordmark-muted">Admin</span></span>
+      </router-link>
+
       <div class="app-drawer__scroll">
         <nav class="drawer-nav" aria-label="主导航">
+          <div class="drawer-nav__top">
+            <AdminNavDropdown ref="navRef" :current-label="currentTitle" />
+          </div>
           <div v-if="visiblePrimary.length" class="drawer-nav__group">
             <p class="drawer-nav__label">导航</p>
             <router-link
@@ -112,7 +61,7 @@
           </div>
 
           <button type="button" class="drawer-nav__all" title="全部功能" @click="openNav">
-            <UIcon name="grid" :size="16" />
+            <UIcon name="black-hole" :size="16" />
             <span>全部功能</span>
             <span class="drawer-nav__badge">{{ navCount }}</span>
             <kbd class="drawer-nav__all-key" aria-hidden="true">/</kbd>
@@ -122,18 +71,23 @@
 
       <div class="app-drawer__actions">
         <button
+          ref="userButtonRef"
           type="button"
-          class="drawer-action"
-          :title="sidebarToggleLabel"
-          :aria-label="sidebarToggleLabel"
-          @click="toggleSidebar"
+          class="drawer-action drawer-action--user"
+          :aria-expanded="userMenuOpen ? 'true' : 'false'"
+          aria-haspopup="menu"
+          aria-controls="user-menu"
+          title="账号"
+          aria-label="账号"
+          @click="toggleUserMenu"
+          @keydown.down.prevent="openUserMenu"
         >
-          <UIcon :name="sidebarToggleIcon" :size="16" />
-          <span v-if="!sidebarCollapsed || isMobile">{{ sidebarToggleLabel }}</span>
+          <span class="app-header__avatar" aria-hidden="true">{{ userInitial }}</span>
+          <span v-if="!sidebarCollapsed || isMobile" class="drawer-action__user-name">{{ username }}</span>
         </button>
         <button
           type="button"
-          class="drawer-action"
+          class="drawer-action drawer-action--compact"
           title="菜单设置"
           aria-label="菜单设置"
           @click="menuConfigOpen = true"
@@ -142,7 +96,16 @@
         </button>
         <button
           type="button"
-          class="drawer-action"
+          class="drawer-action drawer-action--compact"
+          :title="isDark ? '切换到浅色主题' : '切换到深色主题'"
+          :aria-label="isDark ? '切换到浅色主题' : '切换到深色主题'"
+          @click="toggleTheme"
+        >
+          <UIcon :name="isDark ? 'sun' : 'moon'" :size="16" />
+        </button>
+        <button
+          type="button"
+          class="drawer-action drawer-action--compact"
           :title="sideToggleLabel"
           :aria-label="sideToggleLabel"
           @click="toggleSidebarSide"
@@ -174,15 +137,29 @@
     </aside>
 
     <div class="app-main" :inert="isMobile && drawerOpen">
+      <header class="app-header">
+        <UButton
+          class="app-header__toggle"
+          variant="ghost"
+          icon-only
+          icon="menu"
+          aria-label="打开导航抽屉"
+          :aria-expanded="drawerOpen ? 'true' : 'false'"
+          aria-controls="app-drawer"
+          @click="toggleDrawer"
+        />
+        <div id="app-page-header" class="app-header__page"></div>
+      </header>
       <main id="main-content" class="app-content" tabindex="-1">
         <router-view />
       </main>
-      <footer v-if="footer.visible" class="app-footer">
+      <footer v-show="footer.visible" class="app-footer">
         <div class="app-footer__inner">
           <div class="app-footer__meta">
             <span class="app-footer__brand">{{ footer.text || 'UPanel' }}</span>
             <span v-if="footer.showVersion && version" class="app-footer__version">{{ version }}</span>
             <span class="app-footer__license">MIT License</span>
+            <span id="app-page-subtitle" class="app-footer__subtitle"></span>
           </div>
           <nav class="app-footer__links" aria-label="项目链接">
             <a
@@ -380,10 +357,6 @@ const gatewayLabel = computed(() => {
   if (gatewayStatus.value === 'not_installed') return '尚未创建'
   return gatewayStatus.value === 'stopped' ? '已停止' : '未知'
 })
-const gatewayShortLabel = computed(() =>
-  gatewayStatus.value === 'running' ? '网关在线' : gatewayStatus.value === 'docker_unavailable' ? 'Docker 离线' : '网关离线'
-)
-
 function normalizeMenuConfig(raw) {
   const valid = new Set(Object.keys(drawerItemMap))
   const order = (value, fallback) => {
@@ -452,15 +425,6 @@ const menuConfigGroups = computed(() => [
     items: menuConfig.secondary.map((id) => drawerItemMap[id]).filter(Boolean),
   },
 ])
-const sidebarToggleLabel = computed(() =>
-  isMobile.value ? '关闭侧边栏' : sidebarCollapsed.value ? '展开侧边栏' : '收起侧边栏'
-)
-const sidebarToggleIcon = computed(() => {
-  if (isMobile.value) return 'x'
-  const collapsed = sidebarCollapsed.value
-  if (sidebarSide.value === 'right') return collapsed ? 'chevron-left' : 'chevron-right'
-  return collapsed ? 'chevron-right' : 'chevron-left'
-})
 const sideToggleLabel = computed(() =>
   sidebarSide.value === 'left' ? '侧边栏移到右侧' : '侧边栏移到左侧'
 )
@@ -499,15 +463,6 @@ function resetMenuConfig() {
   menuConfig.secondary = defaults.secondary
   menuConfig.hidden = defaults.hidden
   persistMenuConfig()
-}
-
-function toggleSidebar() {
-  if (isMobile.value) {
-    drawerOpen.value = false
-    return
-  }
-  sidebarCollapsed.value = !sidebarCollapsed.value
-  localStorage.setItem(COLLAPSE_KEY, String(sidebarCollapsed.value))
 }
 
 function toggleSidebarSide() {
@@ -601,11 +556,12 @@ function openUserMenu() {
   if (userMenuOpen.value) return
   const rect = userButtonRef.value?.getBoundingClientRect()
   if (rect) {
-    userMenuStyle.value = {
-      top: `${rect.bottom + 6}px`,
-      left: `${Math.max(8, Math.min(rect.right - 210, window.innerWidth - 218))}px`,
-      width: '210px',
-    }
+    const left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 218))}px`
+    const estimatedHeight = 280
+    const openUp = rect.bottom + 6 + estimatedHeight > window.innerHeight
+    userMenuStyle.value = openUp
+      ? { bottom: `${window.innerHeight - rect.top + 6}px`, left, width: '210px' }
+      : { top: `${rect.bottom + 6}px`, left, width: '210px' }
   }
   userMenuOpen.value = true
   document.addEventListener('mousedown', onDocumentMouseDown, true)

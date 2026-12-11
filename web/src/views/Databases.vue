@@ -1,19 +1,21 @@
 <template>
   <div class="page">
     <div class="page-shell">
+    <Teleport defer to="#app-page-header">
     <header class="page__header">
       <div>
         <div class="page__title-row">
           <h1 class="page__title">数据库</h1>
           <span class="badge badge--primary">{{ databases.length }}</span>
         </div>
-        <p class="page__subtitle">MySQL / PostgreSQL / Redis 一键创建，默认仅监听 127.0.0.1</p>
       </div>
       <div class="page__actions">
         <UButton icon="refresh" label="刷新" :loading="loading" @click="loadDatabases" />
         <UButton variant="primary" icon="plus" label="创建数据库" @click="openCreate" />
       </div>
     </header>
+    </Teleport>
+    <Teleport defer to="#app-page-subtitle">MySQL / PostgreSQL / Redis 一键创建，默认仅监听 127.0.0.1</Teleport>
 
     <div v-if="error" class="alert alert--danger" role="alert">
       <UIcon name="alert" :size="16" class="alert__icon" />
