@@ -3,7 +3,7 @@
 轻量级 Linux 服务器运维面板：网站部署、数据库、应用商店、容器、文件与安全审计，
 全部围绕 Docker 与统一 Nginx 网关展开。
 
-当前版本：**v0.9.13**
+当前版本：**v0.9.14**
 
 ---
 
@@ -61,13 +61,13 @@
 
 ```bash
 # 1. 上传（例如 /opt）
-scp upanel-v0.9.13-linux-amd64.tar.gz root@你的服务器:/opt/
+scp upanel-v0.9.14-linux-amd64.tar.gz root@你的服务器:/opt/
 
 # 2. 解压
 ssh root@你的服务器
 cd /opt
-tar -xzf upanel-v0.9.13-linux-amd64.tar.gz
-cd upanel-v0.9.13-linux-amd64
+tar -xzf upanel-v0.9.14-linux-amd64.tar.gz
+cd upanel-v0.9.14-linux-amd64
 
 # 3. 交互式安装
 bash install.sh
@@ -93,7 +93,7 @@ bash install.sh
 
 ```bash
 # 解压后直接启动二进制（先不要跑 install.sh）
-cd upanel-v0.9.13-linux-amd64
+cd upanel-v0.9.14-linux-amd64
 ./bin/upanel
 ```
 
@@ -262,8 +262,8 @@ npm run dev
 npm run build
 
 # 一键生成 Linux amd64 发布包
-bash scripts/build-release.sh v0.9.13
-# 产物：release/upanel-v0.9.13-linux-amd64.tar.gz
+bash scripts/build-release.sh v0.9.14
+# 产物：release/upanel-v0.9.14-linux-amd64.tar.gz
 ```
 
 也可以只编译后端：

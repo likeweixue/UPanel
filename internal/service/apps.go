@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"upanel/internal/config"
@@ -606,4 +607,99 @@ func ValidateAppName(name string) error {
 		return fmt.Errorf("应用名称只能包含字母、数字、- 和 _，且必须以字母开头")
 	}
 	return nil
+}
+
+// ===== 异步安装任务 =====
+//
+// 拉取镜像可能耗时数分钟，若把整个安装过程压在一次 HTTP 请求里，
+// 中间代理 / 网关的请求超时会先返回 502，导致前端误报安装失败
+// （后端其实仍在继续并最终安装成功）。因此改为：立即返回任务 ID，
+// 后台执行安装，前端轮询任务状态。
+
+// InstallTask 应用安装任务状态
+type InstallTask struct {
+	ID         string        `json:"id"`
+	Name       string        `json:"name"`
+	AppKey     string        `json:"appKey"`
+	Status     string        `json:"status"` // running | success | failed
+	Message    string        `json:"message"`
+	App        *InstalledApp `json:"app,omitempty"`
+	StartedAt  time.Time     `json:"startedAt"`
+	FinishedAt *time.Time    `json:"finishedAt,omitempty"`
+}
+
+var (
+	installTaskMu  sync.Mutex
+	installTasks   = map[string]*InstallTask{}
+	installTaskTTL = 30 * time.Minute
+)
+
+// StartInstall 校验参数后立即返回任务 ID，实际安装在后台执行。
+func (s *AppService) StartInstall(req *InstallAppRequest) (string, error) {
+	if err := s.dockerReady(); err != nil {
+		return "", err
+	}
+	key := strings.TrimSpace(req.AppKey)
+	if _, ok := s.find(key); !ok {
+		return "", fmt.Errorf("未知应用: %s", key)
+	}
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		name = key
+	}
+	if !appNameRe.MatchString(name) {
+		return "", fmt.Errorf("应用名称只能包含字母、数字、- 和 _，且必须以字母开头（最多 32 位）")
+	}
+	if _, err := os.Stat(s.metaPath(name)); err == nil {
+		return "", fmt.Errorf("应用 %s 已安装", name)
+	}
+
+	installTaskMu.Lock()
+	// 清理过期任务，避免内存无限增长
+	now := time.Now()
+	for id, t := range installTasks {
+		if t.FinishedAt != nil && now.Sub(*t.FinishedAt) > installTaskTTL {
+			delete(installTasks, id)
+		}
+	}
+	id := fmt.Sprintf("%d-%s", now.UnixNano(), name)
+	task := &InstallTask{
+		ID:        id,
+		Name:      name,
+		AppKey:    key,
+		Status:    "running",
+		Message:   "正在拉取镜像并启动容器，首次安装可能需要几分钟…",
+		StartedAt: now,
+	}
+	installTasks[id] = task
+	installTaskMu.Unlock()
+
+	go func() {
+		app, err := s.InstallApp(req)
+		finished := time.Now()
+		installTaskMu.Lock()
+		defer installTaskMu.Unlock()
+		task.FinishedAt = &finished
+		if err != nil {
+			task.Status = "failed"
+			task.Message = err.Error()
+			return
+		}
+		task.Status = "success"
+		task.Message = "安装成功"
+		task.App = app
+	}()
+	return id, nil
+}
+
+// GetInstallTask 查询安装任务状态（返回副本，避免数据竞争）
+func GetInstallTask(id string) (*InstallTask, bool) {
+	installTaskMu.Lock()
+	defer installTaskMu.Unlock()
+	t, ok := installTasks[id]
+	if !ok {
+		return nil, false
+	}
+	cp := *t
+	return &cp, true
 }

@@ -21,7 +21,7 @@ import (
 )
 
 // Version 面板版本（编译时通过 -ldflags 注入）
-var Version = "v0.9.13"
+var Version = "v0.9.14"
 
 func main() {
 	// 加载配置
@@ -254,6 +254,7 @@ func main() {
 				apps.GET("", appsHandler.List)
 				apps.GET("/installed", appsHandler.Installed)
 				apps.POST("/install", appsHandler.Install)
+				apps.GET("/install/status/:id", appsHandler.InstallStatus)
 				apps.GET("/:name/credentials", appsHandler.Credentials)
 				apps.POST("/:name/start", appsHandler.Start)
 				apps.POST("/:name/stop", appsHandler.Stop)

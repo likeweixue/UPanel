@@ -246,7 +246,7 @@
         </div>
         <div v-if="installing" class="alert alert--info" role="status">
           <span class="spinner" />
-          <div class="alert__body">正在拉取镜像并启动容器，请不要关闭页面…</div>
+          <div class="alert__body">正在后台拉取镜像并启动容器，首次安装可能需要几分钟，请稍候…</div>
         </div>
       </form>
       <template #footer>
@@ -482,18 +482,55 @@ async function submitInstall() {
       name: installForm.name.trim(),
       config,
     })
+    // 安装改为后台任务：HTTP 立即返回，轮询状态直到完成。
+    // 这样拉取大镜像耗时几分钟也不会被中间代理超时切断而误报 502。
+    const taskId = res.data && res.data.taskId
+    if (!taskId) throw new Error('未获取到安装任务')
+    const task = await pollInstallTask(taskId)
+    if (task.status === 'failed') throw new Error(task.message || '安装失败')
     toastSuccess('应用安装成功', `${installApp.value.name} 已启动`)
     installOpen.value = false
     await loadAll()
     activeTab.value = 'installed'
-    if (res.data && res.data.credentials && Object.keys(res.data.credentials).length > 0) {
-      openCredentials({ name: res.data.name }, res.data.credentials)
+    if (task.app && task.app.credentials && Object.keys(task.app.credentials).length > 0) {
+      openCredentials({ name: task.app.name }, task.app.credentials)
     }
   } catch (e) {
     formError.value = errText(e, '安装失败')
   } finally {
     installing.value = false
   }
+}
+
+// 轮询后台安装任务，期间短暂的网络抖动不视为失败
+function pollInstallTask(id) {
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + 20 * 60 * 1000
+    let networkErrors = 0
+    const tick = async () => {
+      if (Date.now() > deadline) {
+        reject(new Error('安装超时，请到「已安装」中查看结果'))
+        return
+      }
+      try {
+        const res = await appApi.installStatus(id)
+        const task = res.data
+        if (task && (task.status === 'success' || task.status === 'failed')) {
+          resolve(task)
+          return
+        }
+        networkErrors = 0
+      } catch (e) {
+        networkErrors += 1
+        if (networkErrors > 10) {
+          reject(e)
+          return
+        }
+      }
+      setTimeout(tick, 1500)
+    }
+    setTimeout(tick, 800)
+  })
 }
 
 // credentials

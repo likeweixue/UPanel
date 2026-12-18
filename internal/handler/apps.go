@@ -70,13 +70,25 @@ func (h *AppsHandler) Install(c *gin.Context) {
 		return
 	}
 
-	app, err := h.service.InstallApp(&req)
+	// 拉取镜像耗时可能长达数分钟，改为后台任务 + 前端轮询，
+	// 避免长请求被中间代理超时切断而返回 502（后端其实仍在安装）。
+	id, err := h.service.StartInstall(&req)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"data": app, "message": "安装成功"})
+	c.JSON(http.StatusAccepted, gin.H{"data": gin.H{"taskId": id}, "message": "安装任务已启动"})
+}
+
+// InstallStatus 查询异步安装任务状态
+func (h *AppsHandler) InstallStatus(c *gin.Context) {
+	task, ok := service.GetInstallTask(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error": "安装任务不存在或已过期"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": task})
 }
 
 // Installed 已安装应用列表
