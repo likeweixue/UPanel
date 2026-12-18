@@ -21,7 +21,7 @@ import (
 )
 
 // Version 面板版本（编译时通过 -ldflags 注入）
-var Version = "v0.9.12"
+var Version = "v0.9.13"
 
 func main() {
 	// 加载配置
@@ -29,6 +29,13 @@ func main() {
 		log.Fatalf("配置加载失败: %v", err)
 	}
 	cfg := config.Current()
+
+	// 配置文件里没有密码哈希说明是全新安装：
+	// 进入浏览器安装向导，不注册任何正式面板的 API。
+	if !cfg.IsInitialized() {
+		runSetupMode(cfg)
+		return
+	}
 
 	gin.SetMode(cfg.Mode)
 

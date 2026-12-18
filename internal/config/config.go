@@ -378,6 +378,18 @@ func (c *Config) InitialPasswordFile() string {
 	return filepath.Join(c.DataPath, "initial-password.txt")
 }
 
+// SetupTokenFile 浏览器安装向导的一次性令牌文件。
+// 仅在未初始化（无密码哈希）时存在，安装完成后删除。
+func (c *Config) SetupTokenFile() string {
+	return filepath.Join(c.DataPath, "setup-token.txt")
+}
+
+// IsInitialized 判断面板是否已完成初始化。
+// 以密码哈希为准：安装脚本与浏览器向导都会写入该字段。
+func (c *Config) IsInitialized() bool {
+	return strings.TrimSpace(c.PasswordHash) != ""
+}
+
 // Save 持久化配置到磁盘
 func (c *Config) Save() error {
 	mu.Lock()

@@ -15,7 +15,7 @@ if [ -z "$VERSION" ]; then
     if [ -f "$ROOT/VERSION" ]; then
         VERSION="$(cat "$ROOT/VERSION")"
     else
-        VERSION="v0.9.12"
+        VERSION="v0.9.13"
     fi
 fi
 
@@ -65,8 +65,8 @@ export GOOS=$GOOS_TARGET
 export GOARCH=$ARCH
 
 mkdir -p "$ROOT/build"
-go build -ldflags="-s -w -X main.Version=${VERSION}" -o "$ROOT/build/upanel" "$ROOT/cmd/upanel/main.go"
-go build -ldflags="-s -w -X main.Version=${VERSION}" -o "$ROOT/build/up" "$ROOT/cmd/upanel/cli/main.go"
+go build -ldflags="-s -w -X main.Version=${VERSION}" -o "$ROOT/build/upanel" "$ROOT/cmd/upanel"
+go build -ldflags="-s -w -X main.Version=${VERSION}" -o "$ROOT/build/up" "$ROOT/cmd/upanel/cli"
 echo "  后端编译完成"
 
 # ---------- 3. 组装目录 ----------

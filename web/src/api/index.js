@@ -69,6 +69,12 @@ export const panelApi = {
   health: () => get('/health'),
 }
 
+export const setupApi = {
+  status: () => get('/setup/status'),
+  check: (payload) => post('/setup/check', payload),
+  install: (payload) => post('/setup/install', payload, { timeout: 5 * 60 * 1000 }),
+}
+
 export const authApi = {
   login: (username, password) => post('/auth/login', { username, password }),
   logout: () => post('/auth/logout', {}),

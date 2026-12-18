@@ -3,7 +3,7 @@
 轻量级 Linux 服务器运维面板：网站部署、数据库、应用商店、容器、文件与安全审计，
 全部围绕 Docker 与统一 Nginx 网关展开。
 
-当前版本：**v0.9.12**
+当前版本：**v0.9.13**
 
 ---
 
@@ -61,13 +61,13 @@
 
 ```bash
 # 1. 上传（例如 /opt）
-scp upanel-v0.9.12-linux-amd64.tar.gz root@你的服务器:/opt/
+scp upanel-v0.9.13-linux-amd64.tar.gz root@你的服务器:/opt/
 
 # 2. 解压
 ssh root@你的服务器
 cd /opt
-tar -xzf upanel-v0.9.12-linux-amd64.tar.gz
-cd upanel-v0.9.12-linux-amd64
+tar -xzf upanel-v0.9.13-linux-amd64.tar.gz
+cd upanel-v0.9.13-linux-amd64
 
 # 3. 交互式安装
 bash install.sh
@@ -86,6 +86,28 @@ bash install.sh
 | 网关 HTTPS 端口 | `443` | 网站 HTTPS |
 
 完成后注册 systemd 服务并输出访问地址、账号密码。
+
+### 浏览器安装向导
+
+除了交互式 `install.sh`，也可以像访问网站一样在浏览器里完成安装：
+
+```bash
+# 解压后直接启动二进制（先不要跑 install.sh）
+cd upanel-v0.9.13-linux-amd64
+./bin/upanel
+```
+
+当 `data/config.json` 中没有 `password_hash`（全新安装）时，程序自动进入**安装向导模式**：
+
+1. 浏览器打开 `http://<服务器IP>:8080/`，页面显示分步安装向导与环境自检结果；
+2. 输入**一次性安装令牌**（启动时打印在日志，或读取 `data/setup-token.txt`，权限 0600）；
+3. 依次填写面板端口、管理员账号密码、安全入口、网关端口；向导实时校验端口占用与密码强度，并提示冲突警告；
+4. 确认后后端写入配置、注册 systemd 服务并启动面板，向导服务自动关闭并跳转到登录页。
+
+安全说明：向导模式只暴露 `/api/setup/*`，其余 API 一律拒绝；所有写操作都要求一次性令牌，
+令牌在安装成功后立即删除，向导不可二次进入。**公网环境下务必保管好令牌**，或先只监听内网再放行。
+
+> 已通过 `install.sh` 安装（或配置文件已有密码哈希）的面板不会进入向导模式。
 
 ### 系统要求
 - Linux x86_64 / arm64，root 权限；
@@ -114,7 +136,8 @@ up logs               # 面板日志
 up 5                  # 卸载
 ```
 
-如果首次以裸二进制方式启动（没有通过安装脚本设置密码），面板会生成随机密码并写入：
+如果以裸二进制方式启动且配置文件中没有密码哈希，面板会进入浏览器安装向导（见上文），
+不再生成 `initial-password.txt`。若检测到旧版遗留的弱默认密码，首次启动会强制重置为随机密码并写入：
 
 ```
 <安装目录>/data/initial-password.txt   # 0600
@@ -239,8 +262,8 @@ npm run dev
 npm run build
 
 # 一键生成 Linux amd64 发布包
-bash scripts/build-release.sh v0.9.12
-# 产物：release/upanel-v0.9.12-linux-amd64.tar.gz
+bash scripts/build-release.sh v0.9.13
+# 产物：release/upanel-v0.9.13-linux-amd64.tar.gz
 ```
 
 也可以只编译后端：

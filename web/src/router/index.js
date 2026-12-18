@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { baseHref } from '@/api'
+import { baseHref, setupApi } from '@/api'
 import { authState, useAuth } from '@/composables/useAuth'
 
 const layout = () => import('@/layouts/AdminLayout.vue')
@@ -10,6 +10,12 @@ const routes = [
     name: 'login',
     component: () => import('@/views/Login.vue'),
     meta: { public: true, title: '登录' },
+  },
+  {
+    path: '/setup',
+    name: 'setup',
+    component: () => import('@/views/Setup.vue'),
+    meta: { public: true, title: '安装向导' },
   },
   {
     path: '/',
@@ -110,7 +116,24 @@ const router = createRouter({
   },
 })
 
+// 首次导航时探测是否需要进入浏览器安装向导。
+// 正式面板不提供 /setup/status（404），视为已完成安装。
+let setupChecked = false
+let setupRequired = false
+
 router.beforeEach(async (to) => {
+  if (!setupChecked) {
+    setupChecked = true
+    try {
+      const status = await setupApi.status()
+      setupRequired = !!(status && status.initialized === false)
+    } catch (error) {
+      setupRequired = false
+    }
+  }
+  if (to.path === '/setup' && !setupRequired) return { path: '/login' }
+  if (to.path !== '/setup' && setupRequired) return { path: '/setup' }
+
   const authed = !!authState.token
   if (to.meta.public) {
     if (to.path === '/login' && authed) {

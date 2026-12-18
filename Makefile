@@ -1,7 +1,7 @@
 .PHONY: build build-cli build-all clean install web release test vet
 
 # 版本号（默认读取 VERSION 文件）
-VERSION?=$(shell cat VERSION 2>/dev/null || echo v0.9.12)
+VERSION?=$(shell cat VERSION 2>/dev/null || echo v0.9.13)
 
 # Go 环境
 export CGO_ENABLED=0
@@ -9,24 +9,24 @@ export CGO_ENABLED=0
 # 编译主程序到 bin/
 build:
 	mkdir -p bin
-	GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o bin/upanel cmd/upanel/main.go
-	GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o bin/up cmd/upanel/cli/main.go
+	GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o bin/upanel ./cmd/upanel
+	GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o bin/up ./cmd/upanel/cli
 
 # 编译所有平台
 build-all:
 	mkdir -p release
 	# Linux amd64
-	GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/linux-amd64/upanel cmd/upanel/main.go
-	GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/linux-amd64/up cmd/upanel/cli/main.go
+	GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/linux-amd64/upanel ./cmd/upanel
+	GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/linux-amd64/up ./cmd/upanel/cli
 	# Linux arm64
-	GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/linux-arm64/upanel cmd/upanel/main.go
-	GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/linux-arm64/up cmd/upanel/cli/main.go
+	GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/linux-arm64/upanel ./cmd/upanel
+	GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/linux-arm64/up ./cmd/upanel/cli
 	# macOS amd64
-	GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/darwin-amd64/upanel cmd/upanel/main.go
-	GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/darwin-amd64/up cmd/upanel/cli/main.go
+	GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/darwin-amd64/upanel ./cmd/upanel
+	GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/darwin-amd64/up ./cmd/upanel/cli
 	# macOS arm64 (M 系列)
-	GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/darwin-arm64/upanel cmd/upanel/main.go
-	GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/darwin-arm64/up cmd/upanel/cli/main.go
+	GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/darwin-arm64/upanel ./cmd/upanel
+	GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w -X main.Version=${VERSION}" -o release/darwin-arm64/up ./cmd/upanel/cli
 
 # 构建前端
 web:

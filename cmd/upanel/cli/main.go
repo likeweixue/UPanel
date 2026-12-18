@@ -13,7 +13,7 @@ import (
 )
 
 // Version 与面板主程序保持一致
-var Version = "v0.9.12"
+var Version = "v0.9.13"
 
 const serviceName = "upanel"
 
