@@ -15,7 +15,7 @@ if [ -z "$VERSION" ]; then
     if [ -f "$ROOT/VERSION" ]; then
         VERSION="$(cat "$ROOT/VERSION")"
     else
-        VERSION="v0.9.11"
+        VERSION="v0.9.12"
     fi
 fi
 

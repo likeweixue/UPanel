@@ -117,6 +117,7 @@ const rootRef = ref(null)
 const triggerRef = ref(null)
 const panelRef = ref(null)
 const searchRef = ref(null)
+let anchorEl = null // 可选的外部定位锚点（当触发按钮被隐藏时使用）
 const open = ref(false)
 const query = ref('')
 const activeKey = ref('')
@@ -157,6 +158,12 @@ function isCurrent(item) {
   return Object.keys(q).every((key) => String(route.query[key] || '') === String(q[key]))
 }
 
+// 由外部锚点打开（顶部触发按钮隐藏时，用"全部功能"按钮定位）
+function openAt(anchor) {
+  anchorEl = anchor || null
+  openPanel()
+}
+
 async function openPanel() {
   if (open.value) return
   open.value = true
@@ -175,6 +182,7 @@ function closePanel() {
   if (!open.value) return
   const hadFocus = panelRef.value && panelRef.value.contains(document.activeElement)
   open.value = false
+  anchorEl = null
   query.value = ''
   document.removeEventListener('mousedown', onDocumentMouseDown, true)
   window.removeEventListener('resize', positionPanel)
@@ -194,8 +202,9 @@ function onDocumentMouseDown(event) {
 }
 
 function positionPanel() {
-  if (!triggerRef.value) return
-  const rect = triggerRef.value.getBoundingClientRect()
+  const anchor = anchorEl || triggerRef.value
+  if (!anchor) return
+  const rect = anchor.getBoundingClientRect()
   const viewportWidth = document.documentElement.clientWidth
   const width = Math.min(620, Math.max(280, viewportWidth - 24))
   const left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8))
@@ -260,5 +269,5 @@ onBeforeUnmount(() => {
   if (hadFocus) triggerRef.value?.focus()
 })
 
-defineExpose({ open: openPanel, close: closePanel })
+defineExpose({ open: openPanel, openAt, close: closePanel })
 </script>

@@ -67,17 +67,28 @@
               <tr v-for="site in filteredSites" :key="site.domain">
                 <td>
                   <div class="stack stack--sm" style="gap: 2px">
-                    <a
-                      v-if="!site.domain.startsWith('*.')"
-                      class="table__primary site-url"
-                      :href="siteUrl(site)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {{ site.domain }}
-                      <UIcon name="external" :size="12" />
-                    </a>
-                    <span v-else class="table__primary">{{ site.domain }}</span>
+                    <div class="site-domain-line">
+                      <button
+                        type="button"
+                        class="table__primary site-domain-edit"
+                        :title="`编辑 ${site.domain}`"
+                        :aria-label="`编辑 ${site.domain}`"
+                        @click="openEdit(site)"
+                      >
+                        {{ site.domain }}
+                      </button>
+                      <a
+                        v-if="!site.domain.startsWith('*.')"
+                        class="site-url-open"
+                        :href="siteUrl(site)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        :title="`访问 ${site.domain} 首页`"
+                        :aria-label="`访问 ${site.domain} 首页`"
+                      >
+                        <UIcon name="external" :size="12" />
+                      </a>
+                    </div>
                     <span v-if="site.aliases && site.aliases.length" class="subtle" style="font-size: 11px">
                       别名：{{ site.aliases.join(', ') }}
                     </span>
@@ -91,7 +102,7 @@
                     title="打开网站根目录"
                     @click="openSiteFiles(site)"
                   >
-                    <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="20" height="20" aria-hidden="true">
+                    <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="16" height="16" aria-hidden="true">
                       <path fill="currentColor" d="M878.08 448H241.92l-96 384h636.16l96-384zM832 384v-64H485.76L357.504 192H128v448l57.92-231.744A32 32 0 0 1 216.96 384H832zm-24.96 512H96a32 32 0 0 1-32-32V160a32 32 0 0 1 32-32h287.872l128.384 128H864a32 32 0 0 1 32 32v96h23.04a32 32 0 0 1 31.04 39.744l-112 448A32 32 0 0 1 807.04 896z" />
                     </svg>
                   </button>
@@ -957,6 +968,46 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* 域名列：文字点击编辑，箭头点击访问首页 */
+.site-domain-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.site-domain-edit {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.site-domain-edit:hover {
+  text-decoration: underline;
+}
+
+.site-url-open {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--color-primary);
+  opacity: 0.75;
+}
+
+.site-url-open:hover {
+  opacity: 1;
+}
+
 .site-root-button {
   display: inline-flex;
   align-items: center;

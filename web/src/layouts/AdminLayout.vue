@@ -23,7 +23,7 @@
 
       <div class="app-drawer__scroll">
         <nav class="drawer-nav" aria-label="主导航">
-          <div class="drawer-nav__top">
+          <div class="drawer-nav__top" hidden>
             <AdminNavDropdown ref="navRef" :current-label="currentTitle" />
           </div>
           <div v-if="visiblePrimary.length" class="drawer-nav__group">
@@ -60,7 +60,7 @@
             </router-link>
           </div>
 
-          <button type="button" class="drawer-nav__all" title="全部功能" @click="openNav">
+          <button ref="allNavButtonRef" type="button" class="drawer-nav__all" title="全部功能" @click="openNav">
             <UIcon name="black-hole" :size="16" />
             <span>全部功能</span>
             <span class="drawer-nav__badge">{{ navCount }}</span>
@@ -326,6 +326,7 @@ const footer = reactive({
 
 let mobileMedia = null
 const navRef = ref(null)
+const allNavButtonRef = ref(null)
 const userMenuOpen = ref(false)
 const userButtonRef = ref(null)
 const userMenuRef = ref(null)
@@ -544,7 +545,12 @@ function toggleDrawer() {
 
 function openNav() {
   drawerOpen.value = false
-  navRef.value?.open?.()
+  // 顶部触发按钮已隐藏，改以"全部功能"按钮作为定位锚点
+  if (navRef.value?.openAt) {
+    navRef.value.openAt(allNavButtonRef.value)
+  } else {
+    navRef.value?.open?.()
+  }
 }
 
 function go(path) {
