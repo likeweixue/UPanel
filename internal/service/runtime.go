@@ -51,6 +51,18 @@ func (r *Runtime) Close() error {
 	return r.cli.Close()
 }
 
+// Ping 实时探活 Docker 守护进程。
+// NewRuntime 只在面板启动时校验一次，若运行中 Docker 退出，客户端对象仍然存在，
+// 后续拉取镜像会长时间挂起；安装类操作前置调用本方法可立即失败并给出明确提示。
+func (r *Runtime) Ping() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if _, err := r.cli.Ping(ctx); err != nil {
+		return fmt.Errorf("Docker 守护进程无响应，请确认 Docker 已启动: %w", err)
+	}
+	return nil
+}
+
 // Client 暴露底层客户端，供需要细粒度操作的场景使用
 func (r *Runtime) Client() *client.Client {
 	return r.cli

@@ -103,8 +103,6 @@
       :title="`安装 ${currentDef?.name || ''} 运行环境`"
       description="选择版本、镜像源与扩展，确认后会拉取镜像并在后台完成安装"
       size="lg"
-      :busy="installing"
-      :close-on-backdrop="!installing"
     >
       <div class="wizard">
         <div class="theme-tabs wizard__steps">
@@ -206,7 +204,11 @@
       </div>
       <template #footer>
         <div class="wizard__footer">
-          <UButton variant="secondary" :disabled="installing" :label="step === 0 ? '取消' : '上一步'" @click="step === 0 ? closeInstall() : step--" />
+          <UButton
+            variant="secondary"
+            :label="installing ? '后台继续' : (step === 0 ? '取消' : '上一步')"
+            @click="installing || step === 0 ? closeInstall() : step--"
+          />
           <UButton
             v-if="step < 3"
             variant="primary"
@@ -253,6 +255,9 @@ const step = ref(0)
 const steps = ['版本', '镜像源', '扩展', '确认']
 const form = reactive({ major: '', version: '', sourceId: 'official', customPrefix: '', extensions: [] })
 const installing = ref(false)
+// 安装过程中允许关闭抽屉转后台：停止本地轮询，但不中断服务端任务
+let pollToken = 0
+let pollCancelled = false
 const taskStatus = ref('')
 const taskMessage = ref('')
 const removing = ref('')
@@ -288,6 +293,8 @@ function selectEnv(def) {
 }
 
 function openInstall(def) {
+  pollToken++
+  pollCancelled = false
   currentDef.value = def
   step.value = 0
   taskStatus.value = ''
@@ -302,6 +309,10 @@ function openInstall(def) {
 }
 
 function closeInstall() {
+  if (installing.value) {
+    pollCancelled = true
+    toastSuccess('已在后台继续', '安装任务不会中断，稍后刷新「已安装」列表即可查看结果')
+  }
   installOpen.value = false
 }
 
@@ -376,10 +387,15 @@ async function submitInstall() {
 
 function pollTask(taskId) {
   return new Promise((resolve, reject) => {
+    const token = pollToken
     let tries = 0
+    let failures = 0
+    const startedAt = Date.now()
     const tick = async () => {
+      if (pollCancelled || token !== pollToken) return resolve()
       try {
         const res = await environmentApi.installStatus(taskId)
+        failures = 0
         const task = res.data || {}
         taskStatus.value = task.status || 'running'
         taskMessage.value = task.message || ''
@@ -392,11 +408,23 @@ function pollTask(taskId) {
         if (task.status === 'failed') {
           return reject(new Error(task.message || '安装失败'))
         }
+        // 长时间 running 时给出可操作的提示，避免用户只看到一直转圈
+        const waited = Math.floor((Date.now() - startedAt) / 60000)
+        if (waited >= 1) {
+          taskMessage.value = `已等待约 ${waited} 分钟，镜像拉取中；若迟迟没有进展，请检查 Docker 是否运行、镜像源是否可用`
+        }
       } catch (e) {
-        // 任务查询短暂失败不视为安装失败，继续轮询
+        const code = e?.response?.status
+        // 任务不存在、Docker 不可用、认证失效属于确定性失败，立即结束而非无限重试
+        if (code === 404 || code === 503 || code === 401) {
+          return reject(new Error(errText(e, '安装任务已失效，请重试')))
+        }
+        if (++failures > 10) {
+          return reject(new Error(errText(e, '无法查询安装进度，请检查面板与 Docker 状态')))
+        }
       }
       if (++tries > 600) {
-        return reject(new Error('安装超时，请到服务器检查 Docker 状态'))
+        return reject(new Error('安装超时，请检查 Docker 状态与镜像源后重试'))
       }
       setTimeout(tick, 1500)
     }

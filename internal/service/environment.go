@@ -274,7 +274,9 @@ func (s *EnvironmentService) dockerReady() error {
 	if s.rt == nil {
 		return fmt.Errorf("Docker 未连接，无法安装运行环境")
 	}
-	return nil
+	// 面板启动时 Docker 可能还在，运行中才退出；此时客户端对象仍非 nil，
+	// 必须实际探活，否则镜像拉取会挂起，前端一直显示"安装中"。
+	return s.rt.Ping()
 }
 
 func (s *EnvironmentService) Close() error {
@@ -645,6 +647,9 @@ var (
 	envTaskMu  sync.Mutex
 	envTasks   = map[string]*EnvInstallTask{}
 	envTaskTTL = 30 * time.Minute
+	// 单个安装任务的最长执行时间；超时后强制标记失败，避免任务永远处于 running，
+	// 导致前端「开始安装」按钮一直转圈。
+	envInstallTimeout = 20 * time.Minute
 )
 
 func (s *EnvironmentService) StartInstall(req *InstallEnvRequest) (string, error) {
@@ -691,19 +696,40 @@ func (s *EnvironmentService) StartInstall(req *InstallEnvRequest) (string, error
 	envTaskMu.Unlock()
 
 	go func() {
-		env, err := s.InstallEnv(req)
+		type installResult struct {
+			env *InstalledEnv
+			err error
+		}
+		done := make(chan installResult, 1)
+		go func() {
+			env, err := s.InstallEnv(req)
+			done <- installResult{env: env, err: err}
+		}()
+
+		var res installResult
+		timer := time.NewTimer(envInstallTimeout)
+		defer timer.Stop()
+		select {
+		case res = <-done:
+		case <-timer.C:
+			res.err = fmt.Errorf("安装超时（%s），请检查 Docker 状态与镜像源后重试", envInstallTimeout)
+		}
+
 		finished := time.Now()
 		envTaskMu.Lock()
 		defer envTaskMu.Unlock()
+		if task.FinishedAt != nil {
+			return
+		}
 		task.FinishedAt = &finished
-		if err != nil {
+		if res.err != nil {
 			task.Status = "failed"
-			task.Message = err.Error()
+			task.Message = res.err.Error()
 			return
 		}
 		task.Status = "success"
 		task.Message = "安装成功"
-		task.Env = env
+		task.Env = res.env
 	}()
 	return id, nil
 }

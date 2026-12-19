@@ -3,6 +3,7 @@ package service
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestEnvCatalog(t *testing.T) {
@@ -146,6 +147,37 @@ func TestNonBuiltinExtensions(t *testing.T) {
 	got = s.nonBuiltinExtensions([]string{"not-real", "zip"})
 	if len(got) != 1 || got[0] != "zip" {
 		t.Errorf("非法扩展未被忽略: %v", got)
+	}
+}
+
+func TestDockerReadyWithoutRuntime(t *testing.T) {
+	s := &EnvironmentService{}
+	err := s.dockerReady()
+	if err == nil || !strings.Contains(err.Error(), "Docker 未连接") {
+		t.Fatalf("无运行时应返回明确错误，实际: %v", err)
+	}
+}
+
+func TestEnvInstallTimeoutGuard(t *testing.T) {
+	if envInstallTimeout <= 0 || envInstallTimeout > 60*time.Minute {
+		t.Fatalf("安装任务超时时间不合理: %v", envInstallTimeout)
+	}
+	task := &EnvInstallTask{ID: "guard-test", Status: "running"}
+	envTaskMu.Lock()
+	envTasks[task.ID] = task
+	envTaskMu.Unlock()
+	defer func() {
+		envTaskMu.Lock()
+		delete(envTasks, task.ID)
+		envTaskMu.Unlock()
+	}()
+	got, ok := GetEnvInstallTask("guard-test")
+	if !ok || got.Status != "running" {
+		t.Fatalf("任务查询失败: ok=%v task=%+v", ok, got)
+	}
+	got.Status = "success"
+	if task.Status != "running" {
+		t.Error("GetEnvInstallTask 应返回副本，不能让外部修改内部任务状态")
 	}
 }
 
