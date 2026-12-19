@@ -1,6 +1,7 @@
 package service
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -142,6 +144,122 @@ func (r *Runtime) PullImage(ref string, logFn func(string)) error {
 	}
 	if logFn != nil {
 		logFn("镜像拉取完成: " + ref)
+	}
+	return nil
+}
+
+// TagImage 给已有镜像打一个新 tag（用于给官方镜像建立本地别名）。
+func (r *Runtime) TagImage(source, target string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if !r.ImageExists(source) {
+		return fmt.Errorf("源镜像不存在: %s", source)
+	}
+	return r.cli.ImageTag(ctx, source, target)
+}
+
+// RemoveImage 删除本地镜像（忽略不存在）。
+func (r *Runtime) RemoveImage(ref string) error {
+	if ref == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err := r.cli.ImageRemove(ctx, ref, types.ImageRemoveOptions{Force: true})
+	return err
+}
+
+// BuildImage 用 Dockerfile 文本内容构建镜像并打上 tag。
+// dockerfile 是完整 Dockerfile；buildCtx 是额外需要放进构建上下文的文件（相对路径 -> 内容）。
+// 用于给 PHP 镜像安装自定义扩展后重新打包成本地镜像。
+func (r *Runtime) BuildImage(dockerfile, tag string, buildCtx map[string]string, logFn func(string)) error {
+	if strings.TrimSpace(dockerfile) == "" {
+		return fmt.Errorf("Dockerfile 内容为空")
+	}
+	if !imageRefRe.MatchString(tag) {
+		return fmt.Errorf("镜像 tag 不合法: %s", tag)
+	}
+
+	// 把 Dockerfile 与附加文件打包成 tar 作为构建上下文
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	files := map[string]string{"Dockerfile": dockerfile}
+	for name, content := range buildCtx {
+		files[name] = content
+	}
+	// 排序保证构建可复现
+	names := make([]string, 0, len(files))
+	for n := range files {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		data := []byte(files[name])
+		hdr := &tar.Header{
+			Name: filepath.ToSlash(name),
+			Mode: 0644,
+			Size: int64(len(data)),
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			return fmt.Errorf("打包构建上下文失败: %w", err)
+		}
+		if _, err := tw.Write(data); err != nil {
+			return fmt.Errorf("打包构建上下文失败: %w", err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return fmt.Errorf("打包构建上下文失败: %w", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+
+	resp, err := r.cli.ImageBuild(ctx, bytes.NewReader(buf.Bytes()), types.ImageBuildOptions{
+		Dockerfile:  "Dockerfile",
+		Tags:        []string{tag},
+		Remove:      true,
+		ForceRemove: true,
+		PullParent:  false, // 基础镜像已在 PullImage 阶段就绪，避免 build 时重复解析来源
+	})
+	if err != nil {
+		return fmt.Errorf("构建镜像 %s 失败: %w", tag, err)
+	}
+	defer resp.Body.Close()
+
+	dec := json.NewDecoder(resp.Body)
+	lastLog := time.Now()
+	for {
+		var msg struct {
+			Stream      string `json:"stream"`
+			Status      string `json:"status"`
+			Error       string `json:"error"`
+			ErrorDetail struct {
+				Message string `json:"message"`
+			} `json:"errorDetail"`
+		}
+		if err := dec.Decode(&msg); err != nil {
+			if err == io.EOF {
+				break
+			}
+			return fmt.Errorf("读取镜像 %s 构建进度失败: %w", tag, err)
+		}
+		if msg.ErrorDetail.Message != "" {
+			return fmt.Errorf("构建镜像 %s 失败: %s", tag, msg.ErrorDetail.Message)
+		}
+		if msg.Error != "" {
+			return fmt.Errorf("构建镜像 %s 失败: %s", tag, msg.Error)
+		}
+		text := strings.TrimSpace(msg.Stream)
+		if text == "" {
+			text = msg.Status
+		}
+		if logFn != nil && text != "" && (time.Since(lastLog) > 2*time.Second || strings.Contains(text, "ERROR")) {
+			logFn(text)
+			lastLog = time.Now()
+		}
+	}
+	if logFn != nil {
+		logFn("镜像构建完成: " + tag)
 	}
 	return nil
 }

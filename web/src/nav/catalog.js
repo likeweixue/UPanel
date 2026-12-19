@@ -91,6 +91,14 @@ export const navGroups = [
         query: { tab: 'gateway' },
         keywords: ['网关', 'nginx', 'gateway', '端口', '80', '443'],
       },
+      {
+        id: 'environments',
+        label: '运行环境',
+        description: '安装 PHP / Go 运行环境，自选版本、镜像源与扩展',
+        icon: 'code',
+        to: '/environments',
+        keywords: ['运行环境', '环境', 'php', 'go', '扩展', '镜像源', 'environment'],
+      },
     ],
   },
   {
@@ -367,6 +375,7 @@ export const navItems = navGroups.flatMap((group) =>
 export const primaryNav = [
   { id: 'dashboard', label: '总览', icon: 'dashboard', to: '/dashboard' },
   { id: 'websites', label: '网站', icon: 'globe', to: '/websites' },
+  { id: 'environments', label: '运行环境', icon: 'code', to: '/environments' },
   { id: 'databases', label: '数据库', icon: 'database', to: '/databases' },
   { id: 'apps', label: '应用', icon: 'store', to: '/apps' },
   { id: 'containers', label: '容器', icon: 'box', to: '/containers' },

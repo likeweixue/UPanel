@@ -445,13 +445,22 @@
         </div>
 
         <div v-if="createForm.type === 'php'" class="form-grid">
-          <UField label="PHP 版本" for-id="site-php">
+          <UField label="PHP 版本" for-id="site-php" hint="使用已装运行环境时，实际版本以环境为准">
             <UDropdownSelect
               id="site-php"
               v-model="createForm.phpVersion"
               :options="phpOptions"
               :searchable="false"
               aria-label="PHP 版本"
+            />
+          </UField>
+          <UField label="运行环境（可选）" for-id="site-php-env" hint="选用已安装的 PHP 环境，可使用自定义扩展与镜像源">
+            <UDropdownSelect
+              id="site-php-env"
+              v-model="createForm.phpEnv"
+              :options="phpEnvOptions"
+              :searchable="false"
+              aria-label="运行环境"
             />
           </UField>
         </div>
@@ -494,6 +503,9 @@
           </UField>
           <UField v-if="editSite?.type === 'php'" label="PHP 版本">
             <UDropdownSelect v-model="editForm.phpVersion" :options="phpOptions" :searchable="false" aria-label="PHP 版本" />
+          </UField>
+          <UField v-if="editSite?.type === 'php'" label="运行环境（可选）" hint="切换已安装环境将使用其自定义镜像">
+            <UDropdownSelect v-model="editForm.phpEnv" :options="phpEnvOptions" :searchable="false" aria-label="运行环境" />
           </UField>
           <UField v-if="editSite?.type === 'proxy'" label="容器内端口">
             <UInput v-model.number="editForm.port" type="number" min="1" max="65535" />
@@ -571,7 +583,7 @@ import UTextarea from '@/components/ui/UTextarea.vue'
 import UWidget from '@/components/ui/UWidget.vue'
 import USwitch from '@/components/ui/USwitch.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
-import { errText, gatewayApi, siteApi } from '@/api'
+import { environmentApi, errText, gatewayApi, siteApi } from '@/api'
 import { statusLabel } from '@/composables/useFormat'
 import { toastError, toastSuccess } from '@/composables/useToast'
 
@@ -622,7 +634,7 @@ const gatewayText = computed(() => {
 
 // create
 const createOpen = ref(false)
-const createForm = reactive({ domain: '', aliasesText: '', type: 'static', phpVersion: '8.2', image: '', port: 80, remark: '' })
+const createForm = reactive({ domain: '', aliasesText: '', type: 'static', phpVersion: '8.2', phpEnv: '', image: '', port: 80, remark: '' })
 const fieldError = reactive({ domain: '' })
 const formError = ref('')
 const submitting = ref(false)
@@ -633,11 +645,27 @@ const typeOptions = [
   { value: 'proxy', label: '反向代理', icon: 'network', desc: '任意镜像容器 + proxy_pass' },
 ]
 const phpOptions = ['8.4', '8.3', '8.2', '8.1', '8.0', '7.4'].map((v) => ({ value: v, label: `PHP ${v}` }))
+const installedPhpEnvs = ref([])
+const phpEnvOptions = computed(() => [
+  { value: '', label: '不使用（用官方镜像）' },
+  ...installedPhpEnvs.value.map((e) => ({
+    value: e.name,
+    label: `PHP ${e.version}${e.extensions && e.extensions.length ? ` · ${e.extensions.length} 个扩展` : ''}${e.source ? ` · ${e.source}` : ''}`,
+  })),
+])
+async function loadPhpEnvs() {
+  try {
+    const res = await environmentApi.installed()
+    installedPhpEnvs.value = (res.data || []).filter((e) => e.type === 'php')
+  } catch (e) {
+    // 运行环境接口不可用时静默降级为仅官方版本
+  }
+}
 
 // edit
 const editOpen = ref(false)
 const editSite = ref(null)
-const editForm = reactive({ aliasesText: '', remark: '', phpVersion: '', port: 80 })
+const editForm = reactive({ aliasesText: '', remark: '', phpVersion: '', phpEnv: '', port: 80 })
 
 // ssl
 const sslOpen = ref(false)
@@ -740,6 +768,7 @@ function resetCreateForm() {
   createForm.aliasesText = ''
   createForm.type = 'static'
   createForm.phpVersion = '8.2'
+  createForm.phpEnv = ''
   createForm.image = ''
   createForm.port = 80
   createForm.remark = ''
@@ -784,7 +813,10 @@ async function submitCreate() {
     type: createForm.type,
     remark: createForm.remark.trim(),
   }
-  if (createForm.type === 'php') payload.phpVersion = createForm.phpVersion
+  if (createForm.type === 'php') {
+    payload.phpVersion = createForm.phpVersion
+    if (createForm.phpEnv) payload.phpEnv = createForm.phpEnv
+  }
   if (createForm.type === 'proxy') {
     payload.image = createForm.image.trim()
     payload.port = Number(createForm.port) || 80
@@ -809,6 +841,9 @@ function openEdit(site) {
   editForm.aliasesText = (site.aliases || []).join('\n')
   editForm.remark = site.remark || ''
   editForm.phpVersion = site.phpVersion || '8.2'
+  // 用站点当前镜像反查已装运行环境，回填下拉
+  const matched = installedPhpEnvs.value.find((e) => e.image && e.image === site.image)
+  editForm.phpEnv = matched ? matched.name : ''
   editForm.port = site.port || 80
   formError.value = ''
   editOpen.value = true
@@ -821,7 +856,10 @@ async function submitEdit() {
     aliases: parseAliases(editForm.aliasesText),
     remark: editForm.remark.trim(),
   }
-  if (editSite.value.type === 'php') payload.phpVersion = editForm.phpVersion
+  if (editSite.value.type === 'php') {
+    payload.phpVersion = editForm.phpVersion
+    if (editForm.phpEnv) payload.phpEnv = editForm.phpEnv
+  }
   if (editSite.value.type === 'proxy') payload.port = Number(editForm.port) || 80
   submitting.value = true
   try {
@@ -961,7 +999,7 @@ watch(
 )
 
 onMounted(async () => {
-  await Promise.all([loadSites(), loadGateway()])
+  await Promise.all([loadSites(), loadGateway(), loadPhpEnvs()])
   if (route.query.action === 'create') openCreate()
   if (activeTab.value === 'logs' && logDomain.value) loadLogs()
 })

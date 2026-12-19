@@ -135,6 +135,14 @@ export const appApi = {
     del(`/apps/${encodeURIComponent(name)}?keep_data=${keepData ? 1 : 0}`),
 }
 
+export const environmentApi = {
+  catalog: () => get('/environments/catalog'),
+  installed: () => get('/environments/installed'),
+  install: (payload) => post('/environments/install', payload),
+  installStatus: (id) => get(`/environments/install/status/${encodeURIComponent(id)}`),
+  remove: (name) => del(`/environments/${encodeURIComponent(name)}`),
+}
+
 export const containerApi = {
   list: () => get('/containers?all=true'),
   logs: (id, tail = 200) => get(`/containers/${encodeURIComponent(id)}/logs?tail=${tail}`),

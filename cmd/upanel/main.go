@@ -262,6 +262,18 @@ func main() {
 				apps.DELETE("/:name", appsHandler.Uninstall)
 			}
 
+			// 运行环境（PHP / Go 等可复用语言镜像）
+			envHandler, _ := handler.NewEnvironmentHandler()
+			defer envHandler.Close()
+			environments := authorized.Group("/environments")
+			{
+				environments.GET("/catalog", envHandler.Catalog)
+				environments.GET("/installed", envHandler.List)
+				environments.POST("/install", envHandler.Install)
+				environments.GET("/install/status/:id", envHandler.InstallStatus)
+				environments.DELETE("/:name", envHandler.Delete)
+			}
+
 			// 计划任务
 			cronHandler := handler.NewCronHandler()
 			cron := authorized.Group("/cron")

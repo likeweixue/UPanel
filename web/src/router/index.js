@@ -36,6 +36,12 @@ const routes = [
         meta: { title: '网站' },
       },
       {
+        path: 'environments',
+        name: 'environments',
+        component: () => import('@/views/Environment.vue'),
+        meta: { title: '运行环境' },
+      },
+      {
         path: 'databases',
         name: 'databases',
         component: () => import('@/views/Databases.vue'),

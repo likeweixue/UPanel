@@ -32,6 +32,7 @@ type Website struct {
 	Aliases    []string  `json:"aliases"`
 	Type       string    `json:"type"`
 	PHPVersion string    `json:"phpVersion"`
+	PHPEnv     string    `json:"phpEnv"` // 已安装运行环境名（PHP），选用其自定义镜像
 	Image      string    `json:"image"`
 	Port       int       `json:"port"`
 	Status     string    `json:"status"`
@@ -49,6 +50,7 @@ type CreateWebsiteRequest struct {
 	Aliases    []string `json:"aliases"`
 	Type       string   `json:"type"`       // static / php / proxy
 	PHPVersion string   `json:"phpVersion"` // 8.2 / 8.1 / 7.4
+	PHPEnv     string   `json:"phpEnv"`     // 已安装运行环境名（PHP），选用其自定义镜像
 	Image      string   `json:"image"`      // proxy 类型使用的镜像
 	Port       int      `json:"port"`       // proxy 类型容器内端口
 	Remark     string   `json:"remark"`
@@ -290,6 +292,18 @@ func (s *WebsiteService) CreateWebsite(req *CreateWebsiteRequest) (*Website, err
 	}
 
 	phpVersion := strings.TrimSpace(req.PHPVersion)
+	phpEnvImage := ""
+	if siteType == SiteTypePHP && strings.TrimSpace(req.PHPEnv) != "" {
+		image, major, _, err := ResolveEnvImage(req.PHPEnv, EnvPHP)
+		if err != nil {
+			return nil, err
+		}
+		phpEnvImage = image
+		// major 形如 8.2，用大版本做站点配置渲染；非法时回退到请求值
+		if major != "" && ValidatePHPVersion(major) == nil {
+			phpVersion = major
+		}
+	}
 	proxyImage := strings.TrimSpace(req.Image)
 	proxyPort := req.Port
 	if siteType == SiteTypePHP {
@@ -370,7 +384,10 @@ func (s *WebsiteService) CreateWebsite(req *CreateWebsiteRequest) (*Website, err
 	// 4. 按类型准备运行时
 	switch siteType {
 	case SiteTypePHP:
-		image := "php:" + phpVersion + "-fpm"
+		image := phpEnvImage
+		if image == "" {
+			image = "php:" + phpVersion + "-fpm"
+		}
 		if err := s.rt.PullImage(image, nil); err != nil {
 			cleanup()
 			return nil, err
@@ -954,7 +971,43 @@ func (s *WebsiteService) UpdateWebsite(domain string, patch *Website) (*Website,
 		return nil, fmt.Errorf("备注最多 200 个字符")
 	}
 	w.Remark = strings.TrimSpace(patch.Remark)
-	if patch.PHPVersion != "" && w.Type == SiteTypePHP && patch.PHPVersion != w.PHPVersion {
+	// 切换到已安装运行环境镜像，或切换官方 PHP 版本
+	if w.Type == SiteTypePHP && strings.TrimSpace(patch.PHPEnv) != "" {
+		image, major, _, err := ResolveEnvImage(patch.PHPEnv, EnvPHP)
+		if err != nil {
+			return nil, err
+		}
+		if image != w.Image {
+			if err := s.rt.PullImage(image, nil); err != nil {
+				return nil, err
+			}
+			oldImage := w.Image
+			if oldImage == "" {
+				oldImage = "php:" + w.PHPVersion + "-fpm"
+			}
+			if err := s.rt.Remove(phpContainerName(domain)); err != nil {
+				return nil, err
+			}
+			if _, err := s.rt.CreateAndStart(ContainerSpec{
+				Name:    phpContainerName(domain),
+				Image:   image,
+				Volumes: map[string]string{s.RootDir(domain): "/var/www/html"},
+				Labels:  map[string]string{"managed-by": "upanel", "upanel-site": domain},
+			}); err != nil {
+				_, _ = s.rt.CreateAndStart(ContainerSpec{
+					Name:    phpContainerName(domain),
+					Image:   oldImage,
+					Volumes: map[string]string{s.RootDir(domain): "/var/www/html"},
+					Labels:  map[string]string{"managed-by": "upanel", "upanel-site": domain},
+				})
+				return nil, err
+			}
+			w.Image = image
+		}
+		if major != "" && ValidatePHPVersion(major) == nil {
+			w.PHPVersion = major
+		}
+	} else if patch.PHPVersion != "" && w.Type == SiteTypePHP && patch.PHPVersion != w.PHPVersion {
 		if err := ValidatePHPVersion(patch.PHPVersion); err != nil {
 			return nil, err
 		}
