@@ -6,6 +6,14 @@
 
 ## 未发布 (Unreleased)
 
+（暂无）
+
+---
+
+## v0.10.0 (2026-12-19)
+
+本版本新增运行环境管理，并统一后台标签样式规范。
+
 ### 新增功能
 
 - **运行环境管理**：侧栏「网站」下新增「运行环境」页面，可安装 PHP / Go / Java / Node.js / Python / Ruby 运行环境并复用到建站。
@@ -16,6 +24,7 @@
   - 新建 / 编辑 PHP 站点时可选用已装运行环境，使用其自定义镜像与扩展；删除环境不影响已创建的站点容器。
   - 运行环境元数据落盘在 `data/environments/<name>/env.json`。
 - 新增后端接口：`GET /api/environments/catalog`、`GET /installed`、`POST /install`、`GET /install/status/:id`、`DELETE /:name`。
+- 新增 `docs/admin-ui.md`，作为后续后台界面设计规范的本地留存。
 
 ---
 
